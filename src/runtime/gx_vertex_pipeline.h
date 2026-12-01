@@ -37,3 +37,8 @@ void gx_light_channel(const ChanP& channel, const LightP lights[8], bool alpha,
 // This function is independent of the graphics API/backend.
 void gx_transform_vertex(const RawVtx& vertex, const DrawSetup& setup,
                          const uint32_t* xf_memory, Vtx& output);
+
+// Unpack CP/XF register state into the renderer-neutral per-draw vertex setup.
+void gx_setup_vertex_pipeline(DrawSetup& setup, const uint32_t* cp,
+                              const uint32_t* xf_memory, const uint32_t* xf_registers,
+                              int vat, int efb_width, int efb_height);
