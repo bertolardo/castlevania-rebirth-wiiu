@@ -187,6 +187,10 @@ static bool ensure_gl() {
 static inline float xff(uint32_t addr) { return u2f(addr < 0x1000 ? g_gx.xf_mem[addr] : g_gx.xf_reg[addr - 0x1000]); }
 static inline void col_u32(uint32_t v, float* o) { o[0] = (v >> 24) / 255.f; o[1] = ((v >> 16) & 255) / 255.f; o[2] = ((v >> 8) & 255) / 255.f; o[3] = (v & 255) / 255.f; }
 
+static const uint8_t* gx_resolve_guest_memory(uint32_t address, void*) {
+    return MEM + xl(address);
+}
+
 // ---------------------------------------------------------------- vertex decode
 
 // Vertex processing is done per draw in two parts: everything that depends only on
@@ -207,51 +211,6 @@ static void setup_vertex_pipeline(int vat) {
     g_vtx_dirty = false;
     g_vtx_vat = vat;
     gx_setup_vertex_pipeline(g_ds, g_gx.cp, g_gx.xf_mem, g_gx.xf_reg, vat, EFB_W, EFB_H);
-}
-
-static inline const uint8_t* index_ptr(const uint8_t*& p, int type, int arr) {
-    uint32_t idx;
-    if (type == 2) idx = *p++;
-    else { idx = (uint32_t)(p[0] << 8 | p[1]); p += 2; }
-    uint32_t a = ((g_ds.abase[arr] + idx * g_ds.astride[arr]) & 0x3FFFFFFF) | 0x80000000u;
-    return MEM + xl(a);
-}
-
-static void decode_vertex(const uint8_t*& p, RawVtx& v) {
-    const DrawSetup& d = g_ds;
-    v.pnidx = d.pn_direct ? (*p++ & 63) : d.def_pn;
-    for (int i = 0; i < 8; i++) v.texidx[i] = d.tex_direct[i] ? (*p++ & 63) : d.def_tex[i];
-    if (d.pt) {
-        const uint8_t* q = d.pt >= 2 ? index_ptr(p, d.pt, 0) : nullptr;
-        const uint8_t*& r = q ? q : p;
-        for (int i = 0; i < d.pcnt; i++) v.pos[i] = gx_read_comp(d.pfmt, d.pscale, r);
-    }
-    if (d.nt) {
-        if (d.nt >= 2) {
-            const uint8_t* q = index_ptr(p, d.nt, 1);
-            for (int k = 0; k < d.nn; k++) {
-                if (k && d.idx3) q = index_ptr(p, d.nt, 1) + k * 3 * d.nsize;
-                for (int i = 0; i < 3; i++) v.nrm[3 * k + i] = gx_read_comp(d.nfmt, d.nscale, q);
-            }
-        } else {
-            for (int k = 0; k < d.nn; k++) for (int i = 0; i < 3; i++) v.nrm[3 * k + i] = gx_read_comp(d.nfmt, d.nscale, p);
-        }
-        v.has_nrm = true;
-    }
-    for (int k = 0; k < 2; k++) {
-        if (!d.ct[k]) continue;
-        if (d.ct[k] >= 2) { const uint8_t* q = index_ptr(p, d.ct[k], 2 + k); gx_read_color(d.cfmt[k], q, v.col[k]); }
-        else gx_read_color(d.cfmt[k], p, v.col[k]);
-        v.has_col[k] = true;
-    }
-    for (int i = 0; i < 8; i++) {
-        int t = d.tt[i];
-        if (!t) continue;
-        const uint8_t* q = t >= 2 ? index_ptr(p, t, 4 + i) : nullptr;
-        const uint8_t*& r = q ? q : p;
-        v.tex[i][0] = gx_read_comp(d.tfmt[i], d.tscale[i], r);
-        if (d.tcnt[i]) v.tex[i][1] = gx_read_comp(d.tfmt[i], d.tscale[i], r);
-    }
 }
 
 // ---------------------------------------------------------------- lighting
@@ -813,7 +772,7 @@ void gx_draw(uint8_t prim, int vat, uint32_t count, const uint8_t* data, int vsi
     RawVtx r;   // fields the format doesn't carry keep their defaults for the whole draw
     for (uint32_t i = 0; i < count; i++) {
         const uint8_t* start = p;
-        decode_vertex(p, r);
+        gx_decode_vertex(g_ds, p, r, gx_resolve_guest_memory, nullptr);
         p = start + vsize;
         gx_transform_vertex(r, g_ds, g_gx.xf_mem, verts[i]);
     }
@@ -849,7 +808,7 @@ void gx_draw(uint8_t prim, int vat, uint32_t count, const uint8_t* data, int vsi
         fprintf(g_log, "[draw] prim %02X n %u tex0 %08X fmt %d | gen %06X z %06X cm0 %06X cm1 %06X pe %06X ac %06X | ",
                 prim, count, (((g_gx.bp[0x94] & 0xFFFFFF) << 5) | 0x80000000u), (g_gx.bp[0x88] >> 20) & 15,
                 g_gx.bp[0], g_gx.bp[0x40], g_gx.bp[0x41], g_gx.bp[0x42], g_gx.bp[0x43], g_gx.bp[0xF3]);
-        { const uint8_t* q = data; RawVtx rv; decode_vertex(q, rv);
+        { const uint8_t* q = data; RawVtx rv; gx_decode_vertex(g_ds, q, rv, gx_resolve_guest_memory, nullptr);
           fprintf(g_log, "cp30 %08X xf18 %08X pos %.2f %.2f %.2f pn %d base %08X stride %u mtx %.2f %.2f %.2f %.2f / %.2f %.2f %.2f %.2f | ", g_gx.cp[0x30], g_gx.xf_reg[0x18], rv.pos[0], rv.pos[1], rv.pos[2], rv.pnidx, g_gx.cp[0xA0], g_gx.cp[0xB0],
                   xff(rv.pnidx*4), xff(rv.pnidx*4+1), xff(rv.pnidx*4+2), xff(rv.pnidx*4+3), xff(rv.pnidx*4+4), xff(rv.pnidx*4+5), xff(rv.pnidx*4+6), xff(rv.pnidx*4+7)); }
         for (int st = 0; st < ns; st++) fprintf(g_log, "s%d c%06X a%06X o%06X ", st, g_gx.bp[0xC0 + 2 * st], g_gx.bp[0xC1 + 2 * st], g_gx.bp[0x28 + st / 2]);
