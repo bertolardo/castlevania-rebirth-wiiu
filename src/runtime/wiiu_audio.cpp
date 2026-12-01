@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 
@@ -79,13 +80,14 @@ bool wiiu_audio_init() {
     volume.delta = 0;
     AXSetVoiceVe(g_voice, &volume);
     AXSetVoiceState(g_voice, AX_VOICE_STATE_PLAYING);
+    std::atexit(wiiu_audio_shutdown);
     return true;
 }
 
 void wiiu_audio_push(const int16_t* input, int frames) {
     if (!input || frames <= 0)
         return;
-    if (!g_voice && !wiiu_audio_init())
+    if (!wiiu_audio_init())
         return;
 
     std::lock_guard<std::mutex> lock(g_audioMutex);
