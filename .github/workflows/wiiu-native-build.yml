@@ -8,6 +8,7 @@ on:
       - "src/gen/**"
       - "src/Makefile.wiiu"
       - "src/CMakeLists.txt"
+      - "tools/Dockerfile.wiiu"
       - ".github/workflows/wiiu-native-build.yml"
   workflow_dispatch:
 
@@ -17,26 +18,17 @@ permissions:
 jobs:
   build-rpx:
     runs-on: ubuntu-latest
-    container:
-      image: devkitpro/devkitppc:20261102
     steps:
       - uses: actions/checkout@v4
-      - name: Install WUT headers and linker tools
-        shell: bash
-        run: |
-          missing=""
-          for package in wut wut-tools; do
-            dkp-pacman -Q "$package" >/dev/null 2>&1 || missing="$missing $package"
-          done
-          if [ -n "$missing" ]; then
-            dkp-pacman -Sy --noconfirm --needed $missing
-          fi
-          echo "DEVKITPRO=$DEVKITPRO"
-          echo "WUT_ROOT=$DEVKITPRO/wut"
-          dkp-pacman -Q wut wut-tools || true
-          find "$DEVKITPRO" -path "*/coreinit/memory.h" -o -path "*/gx2/draw.h" | head -40
+      - name: Build Wii U toolchain image with static CafeGLSL
+        run: docker build --pull -f tools/Dockerfile.wiiu -t castlevania-rebirth-wiiu-builder .
       - name: Build native Wii U RPX
-        run: make -C src -f Makefile.wiiu
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            castlevania-rebirth-wiiu-builder \
+            make -C src -f Makefile.wiiu
       - name: Upload RPX
         uses: actions/upload-artifact@v4
         with:
