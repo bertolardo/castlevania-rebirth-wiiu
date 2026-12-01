@@ -12,7 +12,7 @@ The upstream runtime is currently a desktop host:
 - `runtime/gx_render.cpp`, `gx_shader.cpp` and `gx_tex.cpp` implement the GX-to-OpenGL translation. A Wii U port needs a GX2 implementation of the rendering contract and of the GX state/shader/texture operations; simply swapping the window layer is not sufficient.
 - Input is currently supplied by the SDL host layer and translated to Wii Remote / Nunchuk / Classic Controller reports by `hle_input.cpp`. A native build needs Wii U VPAD/WPAD input and a deliberate mapping for the GamePad and Pro Controller.
 - Audio currently flows through the AX emulation/mixer and a desktop audio ring/device. The Wii U target needs an audio sink appropriate to Cafe/Wii U SDK APIs.
-- `runtime/runtime.cpp` reserves a fixed 4 GiB guest address range and uses `VirtualAlloc` on Windows or `mmap`/ `mprotect` on Linux. That desktop memory model must be audited for Wii U compatibility before enabling the target.
+- Guest memory now uses a compact 88 MiB + 64 KiB backing allocation and translates Wii MEM1, MEM2, uncached mirrors and locked L1 cache aliases. The former fixed 4 GiB host virtual-address reservation has been removed; the mapping is covered by a standalone test target. DOL section/BSS loads validate guest ranges before copying.
 - The desktop runtime uses standard C++ threads, mutexes and condition variables. Their availability/behavior with the chosen Wii U toolchain must be checked, and thread/context ownership in the GX worker must be adapted if necessary.
 
 ## Porting milestones
@@ -26,7 +26,7 @@ The upstream runtime is currently a desktop host:
    - Translate the emulated EFB, GX state, shaders/TEV, textures, copies, depth and presentation to GX2 resources and commands.
    - Preserve the FIFO/GX interrupt synchronization semantics.
 3. **Memory, OS and IOS compatibility**
-   - Replace or adapt the fixed-address guest memory reservation and platform-specific system calls.
+   - Continue auditing guest-memory call sites and DMA/cache alias semantics now that memory uses a compact translated backing store; replace desktop-specific startup, file access and profiling APIs with CafeOS services.
    - Audit HLE filesystem/NAND/title paths and thread/interrupt behavior on the target.
 4. **Input and audio**
    - Add VPAD/WPAD input and GamePad/Pro Controller mapping.
