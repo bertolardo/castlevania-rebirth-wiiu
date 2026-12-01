@@ -10,6 +10,8 @@ static_assert(std::is_standard_layout<Vtx>::value, "Vtx must remain a standard-l
 static_assert(sizeof(Vtx) == 36 * sizeof(float), "Vtx upload layout changed unexpectedly");
 static_assert(std::is_standard_layout<DrawSetup>::value, "DrawSetup must remain renderer-neutral data");
 
+static bool near(float a, float b);
+
 static uint32_t float_bits(float value) {
     uint32_t bits;
     std::memcpy(&bits, &value, sizeof(bits));
