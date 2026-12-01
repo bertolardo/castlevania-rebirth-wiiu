@@ -27,3 +27,8 @@ struct DrawSetup {
     ChanP ch[2][2];   // [channel][0 = color, 1 = alpha]
     LightP lights[8];
 };
+
+// Apply GX channel lighting using an explicit light table.
+void gx_light_channel(const ChanP& channel, const LightP lights[8], bool alpha,
+                      const float* vertex_position, const float* normal,
+                      const float* vertex_color, float* output);
