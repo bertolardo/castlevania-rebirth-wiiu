@@ -70,3 +70,10 @@ This is an incremental refactor only. No GX2 backend, Wii U RPX, VPAD integratio
 - The new API receives `DrawSetup` and XF memory explicitly; it no longer reads `g_ds` or `g_gx` globals and has no OpenGL dependency.
 - The focused unit test now covers an orthographic identity transform and passthrough texture coordinates.
 - The transform currently preserves the desktop backend's clip-space viewport convention. A GX2 backend must deliberately map this result to GX2's viewport/clip conventions rather than assuming GL and GX2 coordinate conventions are identical.
+
+
+## CP/XF draw-state extraction
+
+- Moved per-draw CP/VAT/XF register unpacking into `gx_vertex_setup.cpp`.
+- The setup routine now accepts CP registers, XF memory, XF registers, VAT index, and EFB dimensions as explicit inputs. The OpenGL renderer retains only the dirty-cache policy and passes its current state to the shared routine.
+- This is the boundary needed for another platform backend to construct the same decoded vertex state without depending on the OpenGL renderer's globals.
