@@ -18,10 +18,8 @@ struct Ctx {
     uint32_t spr[1024];
 };
 
-// 4 GiB reservation at a fixed host address; guest address == offset. A constant base
-// lets the compiler fold it into addressing instead of reloading a global after every store.
-#define GUEST_BASE 0x10000000000ull
-#define MEM ((uint8_t*)GUEST_BASE)
+// Guest RAM uses a compact host allocation because Wii MEM1/MEM2 are disjoint.
+#include "guest_memory.h"
 
 // ---------------- memory ----------------
 uint32_t mmio_read(uint32_t a, int size);
@@ -29,11 +27,6 @@ void mmio_write(uint32_t a, uint32_t v, int size);
 void fifo_write(uint32_t v, int size);
 
 static inline bool is_mmio(uint32_t a) { return (a & 0xFE000000u) == 0xCC000000u; }
-static inline uint32_t xl(uint32_t a) {
-    // 0xC0000000-0xDFFFFFFF are uncached mirrors of 0x80000000-0x9FFFFFFF
-    if ((a & 0xE0000000u) == 0xC0000000u) return a - 0x40000000u;
-    return a;
-}
 static inline uint8_t R8(uint32_t a) { if (is_mmio(a)) return (uint8_t)mmio_read(a, 1); return MEM[xl(a)]; }
 static inline uint16_t R16(uint32_t a) { if (is_mmio(a)) return (uint16_t)mmio_read(a, 2); uint16_t v; memcpy(&v, MEM + xl(a), 2); return __builtin_bswap16(v); }
 static inline uint32_t R32(uint32_t a) { if (is_mmio(a)) return mmio_read(a, 4); uint32_t v; memcpy(&v, MEM + xl(a), 4); return __builtin_bswap32(v); }
@@ -42,16 +35,6 @@ static inline void W8(uint32_t a, uint8_t v) { if (is_mmio(a)) { mmio_write(a, v
 static inline void W16(uint32_t a, uint16_t v) { if (is_mmio(a)) { mmio_write(a, v, 2); return; } v = __builtin_bswap16(v); memcpy(MEM + xl(a), &v, 2); }
 static inline void W32(uint32_t a, uint32_t v) { if (is_mmio(a)) { mmio_write(a, v, 4); return; } v = __builtin_bswap32(v); memcpy(MEM + xl(a), &v, 4); }
 static inline void W64(uint32_t a, uint64_t v) { v = __builtin_bswap64(v); memcpy(MEM + xl(a), &v, 8); }
-
-static inline float u2f(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
-static inline uint32_t f2u(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
-static inline double u2d(uint64_t u) { double d; memcpy(&d, &u, 8); return d; }
-static inline uint64_t d2u(double d) { uint64_t u; memcpy(&u, &d, 8); return u; }
-static inline double RF32(uint32_t a) { return (double)u2f(R32(a)); }
-static inline double RF64(uint32_t a) { return u2d(R64(a)); }
-static inline void WF32(uint32_t a, double v) { W32(a, f2u((float)v)); }
-static inline void WF64(uint32_t a, double v) { W64(a, d2u(v)); }
-static inline double S(double v) { return (double)(float)v; }   // round to single
 
 // ---------------- CR ----------------
 static inline void setcr(Ctx* c, int fld, uint32_t bits) {
