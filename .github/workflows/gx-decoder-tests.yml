@@ -8,6 +8,7 @@ on:
       - "src/runtime/gx_vertex_types.h"
       - "src/runtime/gx_vertex_pipeline.h"
       - "src/runtime/gx_vertex_lighting.cpp"
+      - "src/runtime/gx_vertex_transform.cpp"
       - "src/CMakeLists.txt"
       - "tests/gx_vertex_decode_test.cpp"
       - ".github/workflows/gx-decoder-tests.yml"
