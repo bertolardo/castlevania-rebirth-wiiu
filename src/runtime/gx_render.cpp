@@ -316,17 +316,17 @@ static void decode_vertex(const uint8_t*& p, RawVtx& v) {
             const uint8_t* q = index_ptr(p, d.nt, 1);
             for (int k = 0; k < d.nn; k++) {
                 if (k && d.idx3) q = index_ptr(p, d.nt, 1) + k * 3 * d.nsize;
-                for (int i = 0; i < 3; i++) v.nrm[3 * k + i] = read_comp(d.nfmt, d.nscale, q);
+                for (int i = 0; i < 3; i++) v.nrm[3 * k + i] = gx_read_comp(d.nfmt, d.nscale, q);
             }
         } else {
-            for (int k = 0; k < d.nn; k++) for (int i = 0; i < 3; i++) v.nrm[3 * k + i] = read_comp(d.nfmt, d.nscale, p);
+            for (int k = 0; k < d.nn; k++) for (int i = 0; i < 3; i++) v.nrm[3 * k + i] = gx_read_comp(d.nfmt, d.nscale, p);
         }
         v.has_nrm = true;
     }
     for (int k = 0; k < 2; k++) {
         if (!d.ct[k]) continue;
         if (d.ct[k] >= 2) { const uint8_t* q = index_ptr(p, d.ct[k], 2 + k); gx_read_color(d.cfmt[k], q, v.col[k]); }
-        else read_color(d.cfmt[k], p, v.col[k]);
+        else gx_read_color(d.cfmt[k], p, v.col[k]);
         v.has_col[k] = true;
     }
     for (int i = 0; i < 8; i++) {
@@ -334,8 +334,8 @@ static void decode_vertex(const uint8_t*& p, RawVtx& v) {
         if (!t) continue;
         const uint8_t* q = t >= 2 ? index_ptr(p, t, 4 + i) : nullptr;
         const uint8_t*& r = q ? q : p;
-        v.tex[i][0] = read_comp(d.tfmt[i], d.tscale[i], r);
-        if (d.tcnt[i]) v.tex[i][1] = read_comp(d.tfmt[i], d.tscale[i], r);
+        v.tex[i][0] = gx_read_comp(d.tfmt[i], d.tscale[i], r);
+        if (d.tcnt[i]) v.tex[i][1] = gx_read_comp(d.tfmt[i], d.tscale[i], r);
     }
 }
 
