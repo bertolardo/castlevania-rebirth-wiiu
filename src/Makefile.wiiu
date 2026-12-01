@@ -58,7 +58,7 @@ all: $(BUILD)
 
 $(BUILD):
 	@mkdir -p $(BUILD)
-	@$(MAKE) CC=$(DEVKITPPC)/bin/powerpc-eabi-gcc \
+	@$(MAKE) -j$(shell nproc) CC=$(DEVKITPPC)/bin/powerpc-eabi-gcc \
 	         CXX=$(DEVKITPPC)/bin/powerpc-eabi-g++ \
 	         -C $(BUILD) -f $(CURDIR)/Makefile.wiiu
 
