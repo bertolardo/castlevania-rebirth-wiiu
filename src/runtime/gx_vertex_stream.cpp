@@ -2,8 +2,6 @@
 #include "gx_vertex_decode.h"
 #include <cstdint>
 
-using GXGuestMemoryResolver = const uint8_t* (*)(uint32_t guest_address, void* user);
-
 static const uint8_t* gx_index_ptr(const DrawSetup& d, const uint8_t*& p, int type, int arr, GXGuestMemoryResolver resolver, void* user) {
     uint32_t idx;
     if (type == 2) idx = *p++;
@@ -22,9 +20,9 @@ void gx_decode_vertex(const DrawSetup& d, const uint8_t*& p, RawVtx& v, GXGuestM
     }
     if (d.nt) {
         if (d.nt >= 2) {
-            const uint8_t* q = index_ptr(p, d.nt, 1);
+            const uint8_t* q = gx_index_ptr(d, p, d.nt, 1);
             for (int k = 0; k < d.nn; k++) {
-                if (k && d.idx3) q = index_ptr(p, d.nt, 1) + k * 3 * d.nsize;
+                if (k && d.idx3) q = gx_index_ptr(d, p, d.nt, 1) + k * 3 * d.nsize;
                 for (int i = 0; i < 3; i++) v.nrm[3 * k + i] = gx_read_comp(d.nfmt, d.nscale, q);
             }
         } else {
@@ -34,14 +32,14 @@ void gx_decode_vertex(const DrawSetup& d, const uint8_t*& p, RawVtx& v, GXGuestM
     }
     for (int k = 0; k < 2; k++) {
         if (!d.ct[k]) continue;
-        if (d.ct[k] >= 2) { const uint8_t* q = index_ptr(p, d.ct[k], 2 + k); gx_read_color(d.cfmt[k], q, v.col[k]); }
+        if (d.ct[k] >= 2) { const uint8_t* q = gx_index_ptr(d, p, d.ct[k], 2 + k); gx_read_color(d.cfmt[k], q, v.col[k]); }
         else gx_read_color(d.cfmt[k], p, v.col[k]);
         v.has_col[k] = true;
     }
     for (int i = 0; i < 8; i++) {
         int t = d.tt[i];
         if (!t) continue;
-        const uint8_t* q = t >= 2 ? index_ptr(p, t, 4 + i) : nullptr;
+        const uint8_t* q = t >= 2 ? gx_index_ptr(d, p, t, 4 + i) : nullptr;
         const uint8_t*& r = q ? q : p;
         v.tex[i][0] = gx_read_comp(d.tfmt[i], d.tscale[i], r);
         if (d.tcnt[i]) v.tex[i][1] = gx_read_comp(d.tfmt[i], d.tscale[i], r);
