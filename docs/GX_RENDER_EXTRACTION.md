@@ -77,3 +77,10 @@ This is an incremental refactor only. No GX2 backend, Wii U RPX, VPAD integratio
 - Moved per-draw CP/VAT/XF register unpacking into `gx_vertex_setup.cpp`.
 - The setup routine now accepts CP registers, XF memory, XF registers, VAT index, and EFB dimensions as explicit inputs. The OpenGL renderer retains only the dirty-cache policy and passes its current state to the shared routine.
 - This is the boundary needed for another platform backend to construct the same decoded vertex state without depending on the OpenGL renderer's globals.
+
+
+## Vertex stream decoding extraction
+
+- Moved direct and indexed attribute decoding into `gx_vertex_stream.cpp`.
+- Indexed reads now go through a small address resolver callback. The desktop renderer supplies its current guest-memory mapping, while a Wii U runtime can provide a different address translation without importing OpenGL or the desktop memory layout into the decoder.
+- Added tests for direct position attributes and indexed position attributes, including guest-address resolution and stream cursor advancement.
