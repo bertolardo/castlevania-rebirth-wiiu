@@ -1,6 +1,6 @@
 # GX renderer extraction map
 
-This document records the first safe extraction boundary for the Wii U port. It is intentionally an implementation map, not a claim that a GX2 renderer exists.
+This document records the renderer extraction boundaries. The native GX2 backend now exists in `src/runtime/gx_render_wiiu.cpp`; it is experimental and still lacks complete EFB copy format support, DRC mirroring and hardware validation.
 
 ## Current source shape
 
@@ -29,7 +29,7 @@ This document records the first safe extraction boundary for the Wii U port. It 
 
 ## Constraints discovered in the current implementation
 
-- The renderer directly includes desktop GL headers and uses GL object types throughout the file. A compile-time switch alone will not make it build against GX2.
+- The desktop renderer directly includes desktop GL headers and uses GL object types throughout the file. The Wii U Makefile excludes it and selects the separate GX2 backend; the remaining task is to converge shared GX semantics without coupling the native backend to GL.
 - The current EFB is logically 640x528, while the presented XFB frame is tracked separately (default 640x480).
 - The renderer uses framebuffer blits, multisample resolve, sampler objects, VAOs/VBOs, generated GLSL, texture mipmaps and readback/conversion paths. These have no safe one-line GX2 substitutions.
 - `gx_tex.cpp` contains GX texture format decoding and is a better candidate for reuse than the GL texture upload code.
@@ -53,7 +53,7 @@ This document records the first safe extraction boundary for the Wii U port. It 
 - [ ] Build and run the focused test target and desktop game build; no compiler/test run has been performed in this environment yet.
 - [ ] Extract `DrawSetup`, indexed attribute access and CPU transform/lighting into the renderer-neutral layer.
 
-This is an incremental refactor only. No GX2 backend, Wii U RPX, VPAD integration or Wii U runtime validation is implemented.
+This is an incremental refactor only. An experimental GX2 backend, WUT RPX build path, VPAD GamePad input bridge and Cafe AX audio sink now exist. They are not yet feature-complete and have not been validated on Wii U hardware.
 
 
 ## Follow-up extraction completed
@@ -89,3 +89,8 @@ This is an incremental refactor only. No GX2 backend, Wii U RPX, VPAD integratio
 ## Guest-memory mapping extraction
 
 The runtime no longer assumes that a 4 GiB guest address space can be reserved at a hard-coded host virtual address. MEM1 (24 MiB), MEM2 (64 MiB), and the emulated 64 KiB locked L1 cache are held in a compact backing allocation. The translation helper maps cached addresses, uncached C/D mirrors, and the physical aliases used by DMA/cache paths into that allocation. The DOL loader validates each section and BSS range before copying. The guest_memory_test target checks the region boundaries and alias identity independently of the graphics backend.
+
+
+## Native GX2 backend status
+
+`gx_render_wiiu.cpp` currently compiles TEV GLSL through CafeGLSL, submits decoded vertices through GX2 fetch shaders/buffers, binds decoded GX textures and implements a basic TV scan-buffer path. It snapshots RGBA EFB copies only; packed/intensity/depth copies are explicitly rejected, and the DRC is not rendered. This is a functional starting backend, not a completed renderer.
