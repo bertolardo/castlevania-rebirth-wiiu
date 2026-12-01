@@ -204,62 +204,9 @@ void gx_cp_written() { g_vtx_dirty = true; }
 
 static void setup_vertex_pipeline(int vat) {
     if (!g_vtx_dirty && vat == g_vtx_vat) return;
-    g_vtx_dirty = false; g_vtx_vat = vat;
-    DrawSetup& d = g_ds;
-    const uint32_t lo = g_gx.cp[0x50], hi = g_gx.cp[0x60];
-    const uint32_t A = g_gx.cp[0x70 + vat], B = g_gx.cp[0x80 + vat], C = g_gx.cp[0x90 + vat];
-    uint32_t mA = g_gx.cp[0x30], mB = g_gx.cp[0x40];
-    d.def_pn = mA & 63;
-    for (int i = 0; i < 4; i++) d.def_tex[i] = (mA >> (6 + 6 * i)) & 63;
-    for (int i = 0; i < 4; i++) d.def_tex[4 + i] = (mB >> (6 * i)) & 63;
-    d.pn_direct = lo & 1;
-    for (int i = 0; i < 8; i++) d.tex_direct[i] = lo & (2 << i);
-    for (int i = 0; i < 16; i++) { d.abase[i] = g_gx.cp[0xA0 + i]; d.astride[i] = g_gx.cp[0xB0 + i] & 0xFF; }
-    d.pt = (lo >> 9) & 3; d.pcnt = (A & 1) ? 3 : 2; d.pfmt = (A >> 1) & 7; d.pscale = 1.0f / (float)(1 << ((A >> 4) & 31));
-    d.nt = (lo >> 11) & 3; d.nfmt = (A >> 10) & 7; d.nn = ((A >> 9) & 1) ? 3 : 1; d.idx3 = (A >> 31) & 1;
-    d.nscale = 1.0f / (float)(1 << (d.nfmt == 1 ? 6 : d.nfmt == 3 ? 14 : 0));
-    d.nsize = d.nfmt == 4 ? 4 : d.nfmt >= 2 ? 2 : 1;
-    for (int k = 0; k < 2; k++) { d.ct[k] = (lo >> (13 + 2 * k)) & 3; d.cfmt[k] = (A >> (14 + 4 * k)) & 7; }
-    const int tcnt[8] = {(int)((A >> 21) & 1), (int)(B & 1), (int)((B >> 9) & 1), (int)((B >> 18) & 1), (int)((B >> 27) & 1),
-                         (int)((C >> 5) & 1), (int)((C >> 14) & 1), (int)((C >> 23) & 1)};
-    const int tfmt[8] = {(int)((A >> 22) & 7), (int)((B >> 1) & 7), (int)((B >> 10) & 7), (int)((B >> 19) & 7), (int)((B >> 28) & 7),
-                         (int)((C >> 6) & 7), (int)((C >> 15) & 7), (int)((C >> 24) & 7)};
-    const int tfrac[8] = {(int)((A >> 25) & 31), (int)((B >> 4) & 31), (int)((B >> 13) & 31), (int)((B >> 22) & 31), (int)(C & 31),
-                          (int)((C >> 9) & 31), (int)((C >> 18) & 31), (int)((C >> 27) & 31)};
-    for (int i = 0; i < 8; i++) { d.tt[i] = (hi >> (2 * i)) & 3; d.tcnt[i] = tcnt[i]; d.tfmt[i] = tfmt[i]; d.tscale[i] = 1.0f / (float)(1 << tfrac[i]); }
-    // projection / viewport
-    for (int i = 0; i < 6; i++) d.P[i] = xff(0x1020 + i);
-    d.ortho = g_gx.xf_reg[0x26] != 0;
-    float wd = xff(0x101A), ht = xff(0x101B), zr = xff(0x101C), xo = xff(0x101D), yo = xff(0x101E), fz = xff(0x101F);
-    const float S = 16777216.f;
-    d.vx0 = (xo - 342.f) / (EFB_W / 2.f) - 1.f; d.vx1 = wd / (EFB_W / 2.f);
-    d.vy0 = 1.f - (yo - 342.f) / (EFB_H / 2.f); d.vy1 = -(ht / (EFB_H / 2.f));
-    d.vz0 = 2.f * fz / S - 1.f; d.vz1 = 2.f * zr / S;
-    d.ncol = g_gx.xf_reg[0x09] & 3;
-    d.ntg = g_gx.xf_reg[0x3F] & 15;
-    d.dual = g_gx.xf_reg[0x12] & 1;
-    for (int i = 0; i < 8; i++) { d.tginfo[i] = g_gx.xf_reg[0x40 + i]; d.pinfo[i] = g_gx.xf_reg[0x50 + i]; }
-    // lighting
-    bool any_light = false;
-    for (int c = 0; c < 2; c++) for (int al = 0; al < 2; al++) {
-        uint32_t ctrl = g_gx.xf_reg[(al ? 0x10 : 0x0E) + c];
-        ChanP& cp = d.ch[c][al];
-        cp.mat_vtx = ctrl & 1; cp.light = ctrl & 2; cp.amb_vtx = ctrl & 0x40;
-        col_u32(g_gx.xf_reg[0x0C + c], cp.mat);
-        col_u32(g_gx.xf_reg[0x0A + c], cp.amb);
-        uint32_t mask = ((ctrl >> 2) & 15) | (((ctrl >> 11) & 15) << 4);
-        cp.dfn = (ctrl >> 7) & 3; cp.attn = (ctrl >> 9) & 1; cp.spot = (ctrl >> 10) & 1;
-        cp.nl = 0;
-        if (cp.light) for (int l = 0; l < 8; l++) if (mask & (1 << l)) { cp.li[cp.nl++] = (uint8_t)l; any_light = true; }
-    }
-    if (any_light) for (int l = 0; l < 8; l++) {
-        uint32_t base = 0x600 + l * 16;
-        LightP& L = d.lights[l];
-        col_u32(g_gx.xf_mem[base + 3], L.col);
-        L.a0 = xff(base + 4); L.a1 = xff(base + 5); L.a2 = xff(base + 6);
-        L.k0 = xff(base + 7); L.k1 = xff(base + 8); L.k2 = xff(base + 9);
-        for (int i = 0; i < 3; i++) { L.lp[i] = xff(base + 10 + i); L.ld[i] = xff(base + 13 + i); }
-    }
+    g_vtx_dirty = false;
+    g_vtx_vat = vat;
+    gx_setup_vertex_pipeline(g_ds, g_gx.cp, g_gx.xf_mem, g_gx.xf_reg, vat, EFB_W, EFB_H);
 }
 
 static inline const uint8_t* index_ptr(const uint8_t*& p, int type, int arr) {
