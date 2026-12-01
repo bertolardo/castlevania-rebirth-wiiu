@@ -20,7 +20,7 @@ This document records the first safe extraction boundary for the Wii U port. It 
 ## Recommended extraction sequence
 
 1. **Freeze the current behavior.** Build and run the desktop target before refactoring; retain a known-good baseline and a reproducible gameplay/frame test.
-2. **Extract CPU vertex processing.** Move the CPU-only helpers and their private structs into a renderer-neutral translation unit. Do not change their arithmetic, data layout or call order in this step.
+2. **Extract CPU vertex processing.** First move the pure component/color readers into a renderer-neutral translation unit; then move vertex structures, decode setup and transform in later steps. Do not change arithmetic, data layout or call order.
 3. **Define a narrow draw packet.** The renderer-neutral side should produce a packet containing transformed vertices plus a snapshot/reference to the GX state needed for the draw. Avoid exposing OpenGL types in this contract.
 4. **Wrap the existing GL implementation.** Make the current desktop renderer consume the packet through a backend interface. This is the regression checkpoint: desktop output must remain unchanged.
 5. **Add GX2 resource/state implementation.** Implement EFB, texture/sampler resources, shader programs, pipeline state and draw submission in separate steps, each with a small validation target.
@@ -44,6 +44,12 @@ This document records the first safe extraction boundary for the Wii U port. It 
 - FIFO statistics and draw/flush counts remain stable for the same deterministic run.
 - No OpenGL header or GL type leaks into the renderer-neutral translation unit or public backend contract.
 
-## Status
+## Progress
 
-This is an analysis artifact only. No GX2 backend, Wii U RPX, VPAD integration or Wii U runtime validation is implemented by this document.
+- [x] Extracted the pure GX component and color attribute readers into `src/runtime/gx_vertex_decode.cpp` with a public, GL-free declaration in `gx_vertex_decode.h`.
+- [x] Updated the desktop renderer to call the extracted helpers; all former local `read_comp` / `read_color` call sites now use the shared functions.
+- [x] Added an opt-in focused test target (`-DBUILD_GX_DECODER_TESTS=ON`) covering numeric formats, RGBA color decoding and byte-pointer advancement.
+- [ ] Build and run the focused test target and desktop game build; no compiler/test run has been performed in this environment yet.
+- [ ] Extract `RawVtx`, `Vtx`, `DrawSetup`, indexed attribute access and CPU transform/lighting into the renderer-neutral layer.
+
+This is an incremental refactor only. No GX2 backend, Wii U RPX, VPAD integration or Wii U runtime validation is implemented.
