@@ -48,6 +48,8 @@ CFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 SFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
 OFILES_SRC := $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o)
 OFILES := $(OFILES_SRC)
+export OFILES_SRC
+export OFILES
 DEPENDS := $(OFILES:.o=.d)
 
 .PHONY: all clean
