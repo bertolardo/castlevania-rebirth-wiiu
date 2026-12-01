@@ -20,7 +20,7 @@ DATA :=
 INCLUDES := runtime gen
 
 CFLAGS += -O2 -Wall -Wno-unused-variable -Wno-unused-but-set-variable \
-          -Wno-unused-function -Wno-strict-aliasing $(MACHDEP) \
+          -Wno-unused-function -Wno-strict-aliasing $(MACHDEP) $(INCLUDE) \
           -D__WIIU__ -D__WUT__ -std=gnu++17
 CXXFLAGS := $(CFLAGS)
 LDFLAGS = -g $(ARCH) $(RPXSPECS) -Wl,-Map,$(notdir $*.map)
