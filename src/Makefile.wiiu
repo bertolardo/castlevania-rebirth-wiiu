@@ -1,0 +1,72 @@
+# Native Wii U RPX build using devkitPro's WUT toolchain.
+# Usage: cd src && make -f Makefile.wiiu
+# Produces CastlevaniaReBirth.rpx (the user-owned WAD is packaged separately).
+
+.SUFFIXES:
+
+ifeq ($(strip $(DEVKITPRO)),)
+$(error "Set DEVKITPRO to your devkitPro installation")
+endif
+ifeq ($(strip $(DEVKITPPC)),)
+$(error "Set DEVKITPPC to your devkitPro installation")
+endif
+
+include $(DEVKITPRO)/wut/share/wut_rules
+
+TARGET := CastlevaniaReBirth
+BUILD := build-wiiu
+SOURCES := runtime gen
+DATA :=
+INCLUDES := runtime gen
+
+CFLAGS += -O2 -Wall -Wno-unused-variable -Wno-unused-but-set-variable \
+          -Wno-unused-function -Wno-strict-aliasing $(MACHDEP) \
+          -D__WIIU__ -D__WUT__ -std=gnu++17
+CXXFLAGS := $(CFLAGS)
+LDFLAGS = -g $(ARCH) $(RPXSPECS) -Wl,-Map,$(notdir $*.map)
+LIBS := -lwut
+
+# The desktop GL renderer/platform/audio files are replaced by native GX2,
+# VPAD and AX implementations for this target.
+WIIU_EXCLUDED_CPP := gx_render.cpp gl_platform_egl.cpp gl_platform_sdl.cpp \
+                     glad.cpp audio_ring.cpp
+
+ifneq ($(BUILD),$(notdir $(CURDIR)))
+export OUTPUT := $(CURDIR)/$(TARGET)
+export TOPDIR := $(CURDIR)
+export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
+                $(foreach dir,$(DATA),$(CURDIR)/$(dir))
+export DEPSDIR := $(CURDIR)/$(BUILD)
+export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
+                  $(foreach dir,$(LIBDIRS),-I$(dir)/include) \
+                  -I$(CURDIR)/$(BUILD)
+export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+
+CPPFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
+CPPFILES := $(filter-out $(WIIU_EXCLUDED_CPP),$(CPPFILES))
+CFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+SFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
+OFILES_SRC := $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o)
+OFILES := $(OFILES_SRC)
+DEPENDS := $(OFILES:.o=.d)
+
+.PHONY: all clean
+all: $(OUTPUT).rpx
+
+$(BUILD):
+	@mkdir -p $(BUILD)
+	@$(MAKE) CC=$(DEVKITPPC)/bin/powerpc-eabi-gcc \
+	         CXX=$(DEVKITPPC)/bin/powerpc-eabi-g++ \
+	         -C $(BUILD) -f $(CURDIR)/Makefile.wiiu
+
+clean:
+	rm -rf $(BUILD) $(TARGET).elf $(TARGET).rpx $(TARGET).lst
+
+else
+DEPENDS := $(OFILES:.o=.d)
+.PHONY: all
+all: $(OUTPUT).rpx
+$(OUTPUT).rpx: $(OUTPUT).elf
+$(OUTPUT).elf: $(OFILES)
+-include $(DEPENDS)
+endif
