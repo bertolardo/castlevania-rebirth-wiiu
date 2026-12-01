@@ -3,6 +3,7 @@
 // interrupts. Rendering hooks in at gx_draw().
 #include "hle.h"
 #include "gx_state.h"
+#include "host_atomic.h"
 #include "gx_render.h"
 void gx_cp_written();
 #include <vector>
@@ -169,13 +170,13 @@ static void parse_pending() {
 static const size_t kRing = 32u << 20;                      // 32 MiB of commands in flight at most
 static const size_t kMaxAhead = 12u << 20;                   // the CPU waits when the GPU is this far behind
 static uint8_t* g_ring = nullptr;
-static std::atomic<uint64_t> g_wpos{0}, g_rpos{0};
+static HostAtomicU64 g_wpos{0}, g_rpos{0};
 static uint64_t g_wlocal = 0;
 static std::atomic<bool> g_gx_sleeping{false};
 static std::mutex g_gx_mx;
 static std::condition_variable g_gx_cv;
 static int g_threaded = -1;
-std::atomic<uint64_t> g_gx_busy_ns{0};
+HostAtomicU64 g_gx_busy_ns{0};
 
 static void gx_thread() {
     for (;;) {
