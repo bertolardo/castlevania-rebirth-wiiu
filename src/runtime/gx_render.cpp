@@ -16,6 +16,7 @@
 #include "gx_render.h"
 #include "gx_vertex_decode.h"
 #include "gx_vertex_types.h"
+#include "gx_vertex_pipeline.h"
 #include "config.h"
 #include "audio_ring.h"
 #include <vector>
@@ -194,30 +195,6 @@ static inline void col_u32(uint32_t v, float* o) { o[0] = (v >> 24) / 255.f; o[1
 // vertex is decoded and transformed with plain loops over that.
 
 
-struct LightP { float col[4]; float a0, a1, a2, k0, k1, k2; float lp[3], ld[3]; };
-struct ChanP {
-    bool light, mat_vtx, amb_vtx, attn, spot;
-    int dfn, nl;
-    uint8_t li[8];
-    float mat[4], amb[4];
-};
-struct DrawSetup {
-    // vertex format
-    bool pn_direct; bool tex_direct[8];
-    int pt, pcnt, pfmt; float pscale;
-    int nt, nfmt, nn; bool idx3; float nscale; int nsize;
-    int ct[2], cfmt[2];
-    int tt[8], tcnt[8], tfmt[8]; float tscale[8];
-    int def_pn, def_tex[8];
-    uint32_t abase[16], astride[16];
-    // transform
-    float P[6]; bool ortho;
-    float vx0, vx1, vy0, vy1, vz0, vz1;   // clip-space viewport mapping
-    int ncol, ntg; bool dual;
-    uint32_t tginfo[8], pinfo[8];
-    ChanP ch[2][2];   // [channel][0 = color, 1 = alpha]
-    LightP lights[8];
-};
 static DrawSetup g_ds;
 // The setup only changes when CP registers, XF registers or XF light memory are written
 // (gx_xf_write / gx_cp_written), or the draw uses another VAT; 30-40k draws a frame mostly don't.
