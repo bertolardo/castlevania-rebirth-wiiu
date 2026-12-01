@@ -1,8 +1,14 @@
 #include "gx_vertex_decode.h"
+#include "gx_vertex_pipeline.h"
 #include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <type_traits>
+
+static_assert(std::is_standard_layout<Vtx>::value, "Vtx must remain a standard-layout upload structure");
+static_assert(sizeof(Vtx) == 36 * sizeof(float), "Vtx upload layout changed unexpectedly");
+static_assert(std::is_standard_layout<DrawSetup>::value, "DrawSetup must remain renderer-neutral data");
 
 static bool near(float a, float b) { return std::fabs(a - b) < 0.0001f; }
 
