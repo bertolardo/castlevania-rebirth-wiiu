@@ -21,6 +21,16 @@ jobs:
       image: devkitpro/devkitppc:20261102
     steps:
       - uses: actions/checkout@v4
+      - name: Install WUT headers and linker tools
+        shell: bash
+        run: |
+          missing=""
+          for package in wut wut-tools; do
+            dkp-pacman -Q "$package" >/dev/null 2>&1 || missing="$missing $package"
+          done
+          if [ -n "$missing" ]; then
+            dkp-pacman -Sy --noconfirm --needed $missing
+          fi
       - name: Build native Wii U RPX
         run: make -C src -f Makefile.wiiu
       - name: Upload RPX
