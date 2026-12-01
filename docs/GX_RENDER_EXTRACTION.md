@@ -54,3 +54,11 @@ This document records the first safe extraction boundary for the Wii U port. It 
 - [ ] Extract `DrawSetup`, indexed attribute access and CPU transform/lighting into the renderer-neutral layer.
 
 This is an incremental refactor only. No GX2 backend, Wii U RPX, VPAD integration or Wii U runtime validation is implemented.
+
+
+## Follow-up extraction completed
+
+- Moved `LightP`, `ChanP`, and `DrawSetup` into `gx_vertex_pipeline.h`. These are now renderer-neutral data declarations shared independently of the OpenGL implementation.
+- Moved per-channel GX lighting into `gx_vertex_lighting.cpp`. The function receives its light table explicitly instead of reading renderer-global state.
+- Extended the focused test target to compile the lighting module and verify a basic ambient-plus-diffuse RGB/alpha case, as well as compile-time vertex/pipeline layout assertions.
+- The remaining transform and texgen path still reads XF memory and the pipeline setup still reads GX state. Those are the next extraction boundaries; they have not been moved yet.
