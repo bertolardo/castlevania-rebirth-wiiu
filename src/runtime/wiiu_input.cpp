@@ -30,7 +30,9 @@ void map_button(uint32_t hold, VPADButtons button, uint32_t logical, uint32_t& o
 void wiiu_input_init() {
     if (g_vpad_ready)
         return;
-    // VPADRead is available after CafeOS process startup; VPADInit is deprecated.
+    // Start ProcUI before the game enters its main loop; VPADRead is available
+    // after CafeOS process startup, while VPADInit is deprecated.
+    WHBProcInit();
     g_vpad_ready = true;
 }
 
@@ -89,6 +91,7 @@ void wiiu_input_shutdown() {
         return;
     // VPADShutdown is deprecated and a no-op on current CafeOS versions.
     g_vpad_ready = false;
+    WHBProcShutdown();
     g_host_input = HostInput{};
 }
 
