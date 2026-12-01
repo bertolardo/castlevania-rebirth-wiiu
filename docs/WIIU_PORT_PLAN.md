@@ -1,6 +1,6 @@
 # Wii U native port — engineering plan
 
-This fork preserves the upstream static-recompilation project and its history. The goal of this branch is a native Wii U RPX application (not a vWii/WAD launcher).
+This fork preserves the upstream static-recompilation project and its history. The goal of this branch is a native Wii U title distributed as an installable .wup package (not a vWii/WAD launcher). The RPX is an internal executable component, not the requested final deliverable.
 
 ## Baseline audit
 
@@ -31,14 +31,17 @@ The upstream runtime is currently a desktop host:
 4. **Input and audio**
    - Add VPAD/WPAD input and GamePad/Pro Controller mapping.
    - Route the existing AX output to a Wii U audio output path while retaining timing and buffering.
-5. **RPX packaging and validation**
-   - Produce an RPX and required content layout without bundling copyrighted game data.
-   - Test boot, title screen, stage rendering, audio, input, suspend/resume and save persistence on hardware and/or Cemu where supported.
+5. **WUP packaging and validation**
+   - Build the native Wii U executable as an internal RPX, then assemble the complete installable WUP title package with its code/content/meta layout and required title metadata.
+   - Keep the user's legally obtained WiiWare WAD and all extracted copyrighted game data outside the repository and outside distributable packages; the package must obtain/prepare game data from the user's own dump at runtime or through a documented local preparation step.
+   - Define a dedicated Wii U title ID and package metadata rather than reusing the WiiWare title ID blindly.
+   - Validate the resulting .wup structure and installation on hardware and/or Cemu under the appropriate homebrew environment; test boot, title screen, stage rendering, audio, input, suspend/resume and save persistence.
 
 ## Acceptance gates
 
 - Desktop build and behavior remain intact.
 - Wii U target compiles with the documented devkitPro/wut toolchain.
+- A complete .wup package is generated and structurally validated; a standalone .rpx does not satisfy the delivery requirement.
 - No SDL, EGL, desktop OpenGL or POSIX-only APIs are required by the Wii U target.
 - The game reaches title screen and Stage 1 with working GX2 graphics, audio and controls.
 - No WAD, extracted game content, copyrighted assets or generated game executable are committed to this repository.
@@ -46,3 +49,8 @@ The upstream runtime is currently a desktop host:
 ## First implementation priority
 
 Do not start by adding a superficial GX2 window/context shim. First isolate platform dependencies in CMake and define a target-specific memory/thread/audio/input layer. Then implement GX2 against the existing GX renderer contract, expanding that contract only where the current OpenGL renderer exposes desktop-specific assumptions.
+
+
+## Required final artifact
+
+The release target is **CastlevaniaReBirth-WiiU.wup**. A .rpx alone is not an acceptable release. The packaging stage must include the complete Wii U installable-title structure and metadata expected by the selected WUP packaging/install workflow. The title ID, product code, version, ticket/TMD generation, content encryption/signing requirements and install method must be explicitly settled and tested; none should be fabricated from the original WiiWare title ID. Do not include the original WAD, decrypted game content, or other copyrighted game assets in the repository or release.
