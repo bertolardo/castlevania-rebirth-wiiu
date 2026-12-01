@@ -10,6 +10,11 @@ wad/
 # Build output
 src/build*/
 build/
+build-wiiu/
+dist/
+*.wup
+wiiu-package-input/
+
 /shots/
 /run*/
 
