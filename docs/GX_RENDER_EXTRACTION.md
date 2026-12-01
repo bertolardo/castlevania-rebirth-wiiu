@@ -62,3 +62,11 @@ This is an incremental refactor only. No GX2 backend, Wii U RPX, VPAD integratio
 - Moved per-channel GX lighting into `gx_vertex_lighting.cpp`. The function receives its light table explicitly instead of reading renderer-global state.
 - Extended the focused test target to compile the lighting module and verify a basic ambient-plus-diffuse RGB/alpha case, as well as compile-time vertex/pipeline layout assertions.
 - The remaining transform and texgen path still reads XF memory and the pipeline setup still reads GX state. Those are the next extraction boundaries; they have not been moved yet.
+
+
+## CPU transform and texgen extraction
+
+- Moved the CPU vertex transform, normal transform, viewport mapping, lighting dispatch, and texgen calculation into `gx_vertex_transform.cpp`.
+- The new API receives `DrawSetup` and XF memory explicitly; it no longer reads `g_ds` or `g_gx` globals and has no OpenGL dependency.
+- The focused unit test now covers an orthographic identity transform and passthrough texture coordinates.
+- The transform currently preserves the desktop backend's clip-space viewport convention. A GX2 backend must deliberately map this result to GX2's viewport/clip conventions rather than assuming GL and GX2 coordinate conventions are identical.
