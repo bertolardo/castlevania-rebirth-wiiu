@@ -1,0 +1,31 @@
+name: Wii U native RPX build
+
+on:
+  push:
+    branches: [wiiu-port]
+    paths:
+      - "src/runtime/**"
+      - "src/gen/**"
+      - "src/Makefile.wiiu"
+      - "src/CMakeLists.txt"
+      - ".github/workflows/wiiu-native-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-rpx:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkitppc:20261102
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native Wii U RPX
+        run: make -C src -f Makefile.wiiu
+      - name: Upload RPX
+        uses: actions/upload-artifact@v4
+        with:
+          name: CastlevaniaReBirth-WiiU-RPX
+          path: src/CastlevaniaReBirth.rpx
+          if-no-files-found: error
