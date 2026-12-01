@@ -47,9 +47,10 @@ This document records the first safe extraction boundary for the Wii U port. It 
 ## Progress
 
 - [x] Extracted the pure GX component and color attribute readers into `src/runtime/gx_vertex_decode.cpp` with a public, GL-free declaration in `gx_vertex_decode.h`.
+- [x] Moved the CPU-side `RawVtx` and backend-upload `Vtx` data structures into `src/runtime/gx_vertex_types.h` without changing their member order or dimensions.
 - [x] Updated the desktop renderer to call the extracted helpers; all former local `read_comp` / `read_color` call sites now use the shared functions.
 - [x] Added an opt-in focused test target (`-DBUILD_GX_DECODER_TESTS=ON`) covering numeric formats, RGBA color decoding and byte-pointer advancement.
 - [ ] Build and run the focused test target and desktop game build; no compiler/test run has been performed in this environment yet.
-- [ ] Extract `RawVtx`, `Vtx`, `DrawSetup`, indexed attribute access and CPU transform/lighting into the renderer-neutral layer.
+- [ ] Extract `DrawSetup`, indexed attribute access and CPU transform/lighting into the renderer-neutral layer.
 
 This is an incremental refactor only. No GX2 backend, Wii U RPX, VPAD integration or Wii U runtime validation is implemented.
