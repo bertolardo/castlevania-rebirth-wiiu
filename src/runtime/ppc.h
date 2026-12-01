@@ -58,6 +58,10 @@ void fifo_write(uint32_t v, int size);
 #define PPC_HOST_BIG_ENDIAN 0
 #endif
 
+#if defined(__WIIU__) && !PPC_HOST_BIG_ENDIAN
+#error "The native Wii U target must use the big-endian Espresso ABI"
+#endif
+
 static inline uint16_t guest_be16_to_host(uint16_t value) {
 #if PPC_HOST_BIG_ENDIAN
     return value;
