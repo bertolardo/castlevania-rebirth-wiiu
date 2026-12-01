@@ -122,6 +122,8 @@ uint64_t g_frame = 0;
 uint64_t g_textureEpoch = 1;
 bool g_reportedCopyWarning = false;
 bool g_reportedDepthCopyWarning = false;
+bool g_reportedHalfCopyWarning = false;
+bool g_reportedIntensityCopyWarning = false;
 int g_screenWidth = 1280;
 int g_screenHeight = 720;
 int g_viewX = 160;
@@ -605,6 +607,32 @@ static bool draw_vertices(uint8_t primitive, const std::vector<Vtx>& vertices, P
     return true;
 }
 
+static void clear_efb_copy_region(const uint32_t* bp, int sx, int sy,
+                                   int width, int height) {
+    GX2ColorBuffer* colour = WHBGfxGetTVColourBuffer();
+    GX2DepthBuffer* depth = WHBGfxGetTVDepthBuffer();
+    if (!colour || !depth) return;
+
+    const uint32_t x = static_cast<uint32_t>(g_viewX + sx * g_scaleX);
+    const uint32_t y = static_cast<uint32_t>(g_viewY + sy * g_scaleY);
+    const uint32_t w = static_cast<uint32_t>(width * g_scaleX);
+    const uint32_t h = static_cast<uint32_t>(height * g_scaleY);
+    GX2SetScissor(x, y, w, h);
+
+    const uint32_t ar = bp[0x4F], gb = bp[0x50];
+    const float red = (ar & 255) / 255.0f;
+    const float alpha = (bp[0x43] & 7) == 1 ? ((ar >> 8) & 255) / 255.0f : 1.0f;
+    const float green = ((gb >> 8) & 255) / 255.0f;
+    const float blue = (gb & 255) / 255.0f;
+    const float z = (bp[0x51] & 0xFFFFFF) / 16777215.0f;
+    const GX2ClearFlags depthFlags = (bp[0x40] & (1u << 4))
+        ? GX2_CLEAR_FLAGS_DEPTH : static_cast<GX2ClearFlags>(0);
+    GX2ClearBuffersEx(colour, depth, red, green, blue, alpha, z, 0, depthFlags);
+    GX2SetViewport(static_cast<float>(g_viewX), static_cast<float>(g_viewY),
+                   static_cast<float>(g_viewWidth), static_cast<float>(g_viewHeight),
+                   0.0f, 1.0f);
+}
+
 static void copy_efb_to_texture(uint32_t value) {
     const uint32_t* bp = g_gx.bp;
     const int sx = static_cast<int>(bp[0x49] & 1023);
@@ -614,57 +642,55 @@ static void copy_efb_to_texture(uint32_t value) {
     const uint32_t address = ((bp[0x4B] & 0xFFFFFFu) << 5) | 0x80000000u;
     const int copyFormat = static_cast<int>((value >> 4) & 7) +
                            static_cast<int>((value >> 3) & 1) * 8;
+    const bool clear = ((value >> 11) & 1) != 0;
+    const bool halfCopy = ((value >> 9) & 1) != 0;
+    const bool intensityCopy = ((value >> 15) & 1) != 0;
     CopyEntry& entry = g_efbCopies[address];
     entry.valid = false;
     entry.sx = sx; entry.sy = sy; entry.width = width; entry.height = height;
     entry.format = copyFormat;
 
-    // The first native pass supports direct RGBA color snapshots. Packed
-    // color and intensity formats need a conversion pass; Z24 EFB copies must
-    // sample the depth surface rather than incorrectly copying the color buffer.
+    // Only unscaled, direct RGBA color snapshots are implemented in this pass.
+    // Every unsupported copy still performs the GX clear side effect below.
     const bool depthCopy = (bp[0x43] & 7) == 3;
     if (depthCopy) {
         if (!g_reportedDepthCopyWarning) {
-            std::fprintf(g_log, "[GX2] Z-buffer EFB copies are not supported yet (format %d)\n", copyFormat);
+            std::fprintf(g_log, "[GX2] Z-buffer EFB copies are not supported yet (format %d)\\n", copyFormat);
             g_reportedDepthCopyWarning = true;
         }
+        if (clear) clear_efb_copy_region(bp, sx, sy, width, height);
+        return;
+    }
+    if (halfCopy) {
+        if (!g_reportedHalfCopyWarning) {
+            std::fprintf(g_log, "[GX2] half-resolution EFB copies are not supported yet\\n");
+            g_reportedHalfCopyWarning = true;
+        }
+        if (clear) clear_efb_copy_region(bp, sx, sy, width, height);
+        return;
+    }
+    if (intensityCopy) {
+        if (!g_reportedIntensityCopyWarning) {
+            std::fprintf(g_log, "[GX2] intensity EFB copies are not supported yet\\n");
+            g_reportedIntensityCopyWarning = true;
+        }
+        if (clear) clear_efb_copy_region(bp, sx, sy, width, height);
         return;
     }
     if (copyFormat != 5 && copyFormat != 6) {
         if (!g_reportedCopyWarning) {
-            std::fprintf(g_log, "[GX2] non-RGBA EFB copy format %d is not supported yet\n", copyFormat);
+            std::fprintf(g_log, "[GX2] non-RGBA EFB copy format %d is not supported yet\\n", copyFormat);
             g_reportedCopyWarning = true;
         }
+        if (clear) clear_efb_copy_region(bp, sx, sy, width, height);
         return;
     }
     if (!snapshot_colour_buffer(entry.snapshot)) {
-        std::fprintf(g_log, "[GX2] failed to snapshot EFB copy at %08X\n", address);
+        std::fprintf(g_log, "[GX2] failed to snapshot EFB copy at %08X\\n", address);
+        if (clear) clear_efb_copy_region(bp, sx, sy, width, height);
         return;
     }
     entry.valid = true;
-
-    if ((value >> 11) & 1) {
-        // Preserve the clear operation after the copy, using the copy rectangle.
-        GX2ColorBuffer* colour = WHBGfxGetTVColourBuffer();
-        GX2DepthBuffer* depth = WHBGfxGetTVDepthBuffer();
-        const uint32_t x = static_cast<uint32_t>(g_viewX + sx * g_scaleX);
-        const uint32_t y = static_cast<uint32_t>(g_viewY + sy * g_scaleY);
-        const uint32_t w = static_cast<uint32_t>(width * g_scaleX);
-        const uint32_t h = static_cast<uint32_t>(height * g_scaleY);
-        GX2SetScissor(x, y, w, h);
-        const uint32_t ar = bp[0x4F], gb = bp[0x50];
-        const float red = (ar & 255) / 255.0f;
-        const float alpha = (bp[0x43] & 7) == 1 ? ((ar >> 8) & 255) / 255.0f : 1.0f;
-        const float green = ((gb >> 8) & 255) / 255.0f;
-        const float blue = (gb & 255) / 255.0f;
-        const float z = (bp[0x51] & 0xFFFFFF) / 16777215.0f;
-        const GX2ClearFlags depthFlags = (bp[0x40] & (1u << 4))
-            ? GX2_CLEAR_FLAGS_DEPTH : static_cast<GX2ClearFlags>(0);
-        GX2ClearBuffersEx(colour, depth, red, green, blue, alpha, z, 0, depthFlags);
-    }
-    GX2SetViewport(static_cast<float>(g_viewX), static_cast<float>(g_viewY),
-                   static_cast<float>(g_viewWidth), static_cast<float>(g_viewHeight),
-                   0.0f, 1.0f);
 }
 } // namespace
 
