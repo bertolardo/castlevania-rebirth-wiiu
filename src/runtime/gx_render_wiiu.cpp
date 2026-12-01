@@ -824,14 +824,12 @@ void gx_draw(uint8_t primitive, int vat, uint32_t count,
 // WHB owns the context and scan buffers.
 bool gl_platform_init(int, int) {
     if (g_rendererReady) return true;
-    WHBProcInit();
     if (!WHBGfxInit()) {
         std::fprintf(g_log, "[GX2] WHBGfxInit failed\n");
         return false;
     }
     if (!load_glsl_compiler()) {
         WHBGfxShutdown();
-        WHBProcShutdown();
         return false;
     }
     g_rendererReady = true;
@@ -876,7 +874,6 @@ void wiiu_renderer_shutdown() {
     g_glslModule = nullptr;
     g_rendererReady = false;
     WHBGfxShutdown();
-    WHBProcShutdown();
 }
 
 #else
