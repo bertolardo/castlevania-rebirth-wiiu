@@ -13,10 +13,16 @@ static fs::path g_nand;
 enum { FS_EINVAL = -101, FS_EACCESS = -102, FS_EEXIST = -105, FS_ENOENT = -106 };
 
 void nand_init(const char* root) {
-    // saves live in a "nand" folder next to the game data folder
+#if defined(__WIIU__)
+    (void)root;
+    // The content volume is read-only; the save volume is the writable NAND surrogate.
+    g_nand = fs::path("fs:/vol/save/nand");
+#else
+    // Desktop saves live next to the prepared game data folder.
     fs::path r = fs::absolute(fs::path(root));
     if (r.filename().empty()) r = r.parent_path();
     g_nand = r.parent_path() / "nand";
+#endif
     std::error_code ec;
     {
                 char p[64]; snprintf(p, sizeof p, "title/%08x/%08x/data", (unsigned)(g_title.title_id >> 32), (unsigned)g_title.title_id);
