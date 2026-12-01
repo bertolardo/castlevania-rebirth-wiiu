@@ -12,7 +12,33 @@ static_assert(std::is_standard_layout<DrawSetup>::value, "DrawSetup must remain 
 
 static bool near(float a, float b) { return std::fabs(a - b) < 0.0001f; }
 
+static void test_renderer_neutral_lighting() {
+    ChanP channel{};
+    LightP lights[8]{};
+    const float position[3] = {0, 0, 0};
+    const float normal[3] = {0, 0, 1};
+    const float vertex_color[4] = {1, 1, 1, 1};
+    float output[4] = {};
+
+    channel.light = true;
+    channel.dfn = 0;
+    channel.nl = 1;
+    channel.li[0] = 0;
+    for (int i = 0; i < 4; ++i) {
+        channel.mat[i] = 0.8f;
+        channel.amb[i] = 0.2f;
+        lights[0].col[i] = 0.25f;
+    }
+    lights[0].lp[2] = 1.0f;
+
+    gx_light_channel(channel, lights, false, position, normal, vertex_color, output);
+    assert(near(output[0], 0.36f) && near(output[1], 0.36f) && near(output[2], 0.36f));
+    gx_light_channel(channel, lights, true, position, normal, vertex_color, output);
+    assert(near(output[3], 0.36f));
+}
+
 int main() {
+    test_renderer_neutral_lighting();
     {
         const uint8_t bytes[] = {7, 0xFE, 0x02, 0x00, 0xFF, 0xFF, 0x3F, 0x80, 0x00, 0x00};
         const uint8_t* p = bytes;
