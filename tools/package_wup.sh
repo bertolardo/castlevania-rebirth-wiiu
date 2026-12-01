@@ -46,6 +46,10 @@ find "$input/code" -maxdepth 1 -type f \( -name '*.rpx' -o -name '*.elf' \) -pri
   || fail "code/ must contain the built Wii U executable (.rpx)"
 [[ -d "$input/content/game" ]] || fail "content/game is missing; prepare it from your own legally obtained WiiWare WAD"
 
+# Never let the final destination or temporary build directory damage the input tree.
+case "$output/" in "$input/"*) fail "output must be outside the prepared input directory" ;; esac
+[[ "$output" != "/" ]] || fail "refusing to replace filesystem root"
+
 # NUSPacker writes a directory of installable NUS files. Use a temporary
 # sibling so a failed run never leaves a half-written final package.
 parent=$(dirname "$output")
@@ -67,10 +71,6 @@ pkg="$tmp/package"
 [[ -f "$pkg/title.cert" ]] || fail "WUP is missing title.cert"
 find "$pkg" -maxdepth 1 -type f -name '*.app' -print -quit | grep -q . \
   || fail "WUP contains no encrypted .app content"
-
-# Refuse destructive destinations inside the input tree.
-case "$output/" in "$input/"*) fail "output must be outside the prepared input directory" ;; esac
-[[ "$output" != "/" ]] || fail "refusing to replace filesystem root"
 
 # Replace only after NUSPacker completed and basic structure checks passed.
 rm -rf "$output"
