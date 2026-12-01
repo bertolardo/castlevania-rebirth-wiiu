@@ -21,6 +21,11 @@ static inline uint64_t d2u(double value) {
     std::memcpy(&result, &value, sizeof(result));
     return result;
 }
+static inline double u2d(uint64_t value) {
+    double result;
+    std::memcpy(&result, &value, sizeof(result));
+    return result;
+}
 
 struct Ctx {
     uint32_t r[32];
@@ -48,10 +53,12 @@ static inline uint8_t R8(uint32_t a) { if (is_mmio(a)) return (uint8_t)mmio_read
 static inline uint16_t R16(uint32_t a) { if (is_mmio(a)) return (uint16_t)mmio_read(a, 2); uint16_t v; memcpy(&v, MEM + xl(a), 2); return __builtin_bswap16(v); }
 static inline uint32_t R32(uint32_t a) { if (is_mmio(a)) return mmio_read(a, 4); uint32_t v; memcpy(&v, MEM + xl(a), 4); return __builtin_bswap32(v); }
 static inline uint64_t R64(uint32_t a) { uint64_t v; memcpy(&v, MEM + xl(a), 8); return __builtin_bswap64(v); }
+static inline double RF64(uint32_t a) { return u2d(R64(a)); }
 static inline void W8(uint32_t a, uint8_t v) { if (is_mmio(a)) { mmio_write(a, v, 1); return; } MEM[xl(a)] = v; }
 static inline void W16(uint32_t a, uint16_t v) { if (is_mmio(a)) { mmio_write(a, v, 2); return; } v = __builtin_bswap16(v); memcpy(MEM + xl(a), &v, 2); }
 static inline void W32(uint32_t a, uint32_t v) { if (is_mmio(a)) { mmio_write(a, v, 4); return; } v = __builtin_bswap32(v); memcpy(MEM + xl(a), &v, 4); }
 static inline void W64(uint32_t a, uint64_t v) { v = __builtin_bswap64(v); memcpy(MEM + xl(a), &v, 8); }
+static inline void WF64(uint32_t a, double v) { W64(a, d2u(v)); }
 static inline void WF32(uint32_t a, float v) { W32(a, f2u(v)); }
 
 // ---------------- CR ----------------
