@@ -106,6 +106,7 @@ struct TextureTransform {
 };
 
 std::unordered_map<uint64_t, TextureEntry> g_textureCache;
+Texture g_whiteTexture;
 std::unordered_map<uint32_t, CopyEntry> g_efbCopies;
 std::array<TextureTransform, 8> g_copyTransforms{};
 std::array<GX2Sampler, 8> g_samplers{};
@@ -389,6 +390,8 @@ static void bind_textures(GX2PixelShader* pixel) {
                 texture = &entry->texture.object;
         }
 
+        if (!texture && g_whiteTexture.allocated)
+            texture = &g_whiteTexture.object;
         if (texture)
             GX2SetPixelTexture(texture, samplerBase + map);
 
@@ -439,6 +442,11 @@ static Program* get_program() {
         g_freeShaders(program.vertex, program.pixel);
         return nullptr;
     }
+    GX2Invalidate(GX2_INVALIDATE_MODE_CPU_SHADER,
+                  program.vertex->program, program.vertex->size);
+    GX2Invalidate(GX2_INVALIDATE_MODE_CPU_SHADER,
+                  program.pixel->program, program.pixel->size);
+
     if (!g_fetchReady) {
         g_shaderGroup.vertexShader = program.vertex;
         if (!WHBGfxInitShaderAttribute(&g_shaderGroup, "a_pos", 0,
@@ -818,6 +826,8 @@ void gx_draw(uint8_t primitive, int vat, uint32_t count,
 
     if (!draw_vertices(primitive, g_vertices, program))
         return;
+    ++g_gx.stats.prims;
+    g_gx.stats.verts += count;
 }
 
 // Desktop-compatible platform hooks. All GX2 work stays on the game thread;
@@ -829,6 +839,15 @@ bool gl_platform_init(int, int) {
         return false;
     }
     if (!load_glsl_compiler()) {
+        WHBGfxShutdown();
+        return false;
+    }
+    const std::vector<uint32_t> whitePixel{0xFFFFFFFFu};
+    if (!upload_rgba(g_whiteTexture, 1, 1, whitePixel)) {
+        std::fprintf(g_log, "[GX2] failed to allocate fallback texture\n");
+        if (g_destroyGLSLCompiler) g_destroyGLSLCompiler();
+        if (g_glslModule) OSDynLoad_Release(g_glslModule);
+        g_glslModule = nullptr;
         WHBGfxShutdown();
         return false;
     }
@@ -859,6 +878,11 @@ void wiiu_renderer_shutdown() {
                 GX2R_RESOURCE_BIND_TEXTURE | GX2R_RESOURCE_USAGE_GPU_READ |
                 GX2R_RESOURCE_USAGE_GPU_WRITE | GX2R_RESOURCE_USAGE_CPU_WRITE);
     g_textureCache.clear();
+    if (g_whiteTexture.allocated)
+        GX2RDestroySurfaceEx(&g_whiteTexture.object.surface,
+            GX2R_RESOURCE_BIND_TEXTURE | GX2R_RESOURCE_USAGE_GPU_READ |
+            GX2R_RESOURCE_USAGE_GPU_WRITE | GX2R_RESOURCE_USAGE_CPU_WRITE);
+    g_whiteTexture = Texture{};
     for (auto& item : g_efbCopies)
         if (item.second.snapshot.allocated)
             GX2RDestroySurfaceEx(&item.second.snapshot.object.surface,
