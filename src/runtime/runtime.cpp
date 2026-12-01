@@ -22,7 +22,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <mmsystem.h>
-#else
+#elif !defined(__WIIU__)
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
@@ -310,11 +310,11 @@ void trace_call(uint32_t a) {
     }
 }
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__WIIU__)
 static void prof_dump();
 #endif
 static void on_signal(int sig) {
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__WIIU__)
     if (getenv("PROFILE")) prof_dump();
 #endif
     fprintf(LOG, "\n*** signal %d\n", sig);
@@ -325,7 +325,7 @@ static void on_signal(int sig) {
     fflush(LOG);
     _Exit(3);
 }
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__WIIU__)
 #include <execinfo.h>
 #include <sys/time.h>
 #include <ucontext.h>
@@ -385,6 +385,9 @@ static std::string exe_path(const char* argv0) {
     char buf[4096];
     DWORD n = GetModuleFileNameA(nullptr, buf, sizeof buf);
     if (n > 0 && n < sizeof buf) return std::string(buf, n);
+#elif defined(__WIIU__)
+    (void)argv0;
+    return "fs:/vol/save/castlevania";
 #else
     char buf[4096];
     ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
@@ -401,8 +404,15 @@ static std::string exe_path(const char* argv0) {
 #define GAME_SETUP_WHAT "Castlevania ReBirth WAD"
 #endif
 int main(int argc, char** argv) {
-    // game data: argument, or a "game" folder next to / above the executable holding
-    // main.dol, tmd.bin, ticket.bin and content/<index>.app (see tools/prepare_wad.py)
+#if defined(__WIIU__)
+    // The WUP content partition is read-only and contains the user's prepared WAD
+    // extraction. Saves and settings live on the writable save partition.
+    (void)argc;
+    std::string exe = "fs:/vol/save/castlevania";
+    std::string exedir = "fs:/vol/save/";
+    std::string rootstr = "fs:/vol/content/game";
+#else
+    // Desktop builds accept an explicit game directory or prepare one from the user's WAD.
     std::string exe = exe_path(argv[0]);
     std::string exedir = exe.substr(0, exe.find_last_of("/\\") + 1);
     std::string rootstr;
@@ -419,15 +429,13 @@ int main(int argc, char** argv) {
             if (found) break;
         }
         if (!found) {
-            // first start: make the game folder from the player's own WAD / disc image next to the exe
             std::string err, used;
             int r = game_setup_auto(exedir, exedir + "game", GAME_SETUP_DISC != 0, err, used);
             if (r > 0) { rootstr = exedir + "game"; fprintf(stderr, "[setup] done\n"); }
             else {
                 std::string msg = r < 0 ? "Could not set up the game from " + used + ":\n" + err
-                    : std::string("Game files not found.\n\nPut your own " GAME_SETUP_WHAT " in the same folder as " GAME_EXE
-                                  ".exe and start it again: the game folder is made from it on the first start.\n\n"
-                                  "(Or start it as: " GAME_EXE ".exe <path to game folder>)");
+                    : std::string("Game files not found. Put your own " GAME_SETUP_WHAT
+                                  " in the same folder as " GAME_EXE ".exe.");
                 fprintf(stderr, "%s\n", msg.c_str());
 #ifdef _WIN32
                 MessageBoxA(nullptr, msg.c_str(), GAME_NAME, MB_ICONERROR);
@@ -436,6 +444,7 @@ int main(int argc, char** argv) {
             }
         }
     }
+#endif
     const char* root = rootstr.c_str();
 #ifdef _WIN32
     {   // log to <game>.log next to the exe (falls back to %TEMP%); the console only gets a few lines
@@ -460,17 +469,17 @@ int main(int argc, char** argv) {
     uint32_t entry = load_dol((std::string(root) + "/main.dol").c_str());
     low_mem();
     extern void nand_init(const char*); nand_init(root);
+#if !defined(__WIIU__)
     signal(SIGABRT, on_signal);
-#ifndef _WIN32
+#endif
+#if !defined(_WIN32) && !defined(__WIIU__)
     signal(SIGALRM, on_signal);
     alarm(getenv("TIMEOUT") ? atoi(getenv("TIMEOUT")) : 15);
-#endif
-#ifndef _WIN32
     struct sigaction sa = {}; sa.sa_sigaction = on_segv; sa.sa_flags = SA_SIGINFO;
     sigaction(SIGSEGV, &sa, nullptr); sigaction(SIGBUS, &sa, nullptr);
 #endif
     atexit(dump_mmio);
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__WIIU__)
     prof_start();
 #endif
     static Ctx ctx;
