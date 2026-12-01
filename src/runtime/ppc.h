@@ -5,6 +5,23 @@
 #include <cmath>
 #include <cstdlib>
 
+// IEEE-754 bit conversions used by the recompiled PowerPC floating-point paths.
+static inline float u2f(uint32_t value) {
+    float result;
+    std::memcpy(&result, &value, sizeof(result));
+    return result;
+}
+static inline uint32_t f2u(float value) {
+    uint32_t result;
+    std::memcpy(&result, &value, sizeof(result));
+    return result;
+}
+static inline uint64_t d2u(double value) {
+    uint64_t result;
+    std::memcpy(&result, &value, sizeof(result));
+    return result;
+}
+
 struct Ctx {
     uint32_t r[32];
     double f[32];      // ps0
