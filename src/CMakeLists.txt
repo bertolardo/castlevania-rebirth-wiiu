@@ -28,3 +28,12 @@ else()
   target_compile_options(castlevania PRIVATE -O2 -fno-strict-aliasing -w -g0)
   target_link_libraries(castlevania PRIVATE EGL GL pthread)
 endif()
+
+# Optional focused tests for renderer-independent GX vertex decoding.
+option(BUILD_GX_DECODER_TESTS "Build the standalone GX vertex decoder tests" OFF)
+if(BUILD_GX_DECODER_TESTS)
+  enable_testing()
+  add_executable(gx_vertex_decode_test runtime/gx_vertex_decode.cpp ../tests/gx_vertex_decode_test.cpp)
+  target_include_directories(gx_vertex_decode_test PRIVATE runtime)
+  add_test(NAME gx_vertex_decode_test COMMAND gx_vertex_decode_test)
+endif()
