@@ -13,7 +13,7 @@ class HostAtomicU64 {
 public:
     explicit HostAtomicU64(uint64_t initial = 0) : value_(initial) {}
 
-    uint64_t load(std::memory_order = std::memory_order_seq_cst) const {
+    uint64_t load(std::memory_order = std::memory_order_seq_cst) {
         return OSGetAtomic64(&value_);
     }
 
