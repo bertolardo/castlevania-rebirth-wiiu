@@ -11,6 +11,9 @@
 #include "hle.h"
 #include "game.h"
 #include "host_atomic.h"
+#if defined(__WIIU__)
+#include <coreinit/thread.h>
+#endif
 #include <mutex>
 #include <condition_variable>
 #include <thread>
@@ -30,11 +33,33 @@ struct HThread {
     uint32_t guest_ctx = 0;
     std::thread th;
 };
+#if defined(__WIIU__)
+// RPX's elf2rpl converter does not support PowerPC TLS relocations. Keep the
+// three scheduler-local values in a stable map keyed by CafeOS's current
+// OSThread instead of using C++ thread_local on the native target.
+struct HostThreadContext {
+    HThread* self = nullptr;
+    std::unique_lock<std::mutex>* lock = nullptr;
+    bool in_irq = false;
+    uint32_t irq_ctx = 0;
+};
+static std::mutex g_hostThreadContextsMutex;
+static std::unordered_map<OSThread*, HostThreadContext> g_hostThreadContexts;
+static HostThreadContext& host_thread_context() {
+    std::lock_guard<std::mutex> guard(g_hostThreadContextsMutex);
+    return g_hostThreadContexts[OSGetCurrentThread()];
+}
+#define t_self (host_thread_context().self)
+#define t_lock (host_thread_context().lock)
+#define t_in_irq (host_thread_context().in_irq)
+#define t_irq_ctx (host_thread_context().irq_ctx)
+#else
 static thread_local HThread* t_self = nullptr;
 static thread_local std::unique_lock<std::mutex>* t_lock = nullptr;
-static std::unordered_map<uint32_t, HThread*> g_owner;   // guest OSContext -> host thread
 static thread_local bool t_in_irq = false;
-static thread_local uint32_t t_irq_ctx = 0;              // context interrupted by the current irq
+static thread_local uint32_t t_irq_ctx = 0;
+#endif
+static std::unordered_map<uint32_t, HThread*> g_owner;   // guest OSContext -> host thread
 static std::vector<std::unique_ptr<HThread>> g_threads;
 
 void threads_init_main(Ctx* c) {
