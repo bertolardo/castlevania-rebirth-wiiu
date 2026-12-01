@@ -116,8 +116,10 @@ static uint32_t remote_buttons(float& sx, float& sy) {
     } else {
         sx = in.lx; sy = in.ly;
         if (b & IN_KB_ARROWS) {     // keyboard arrows drive the stick
-            if (b & IN_LEFT) sx = -1; if (b & IN_RIGHT) sx = 1;
-            if (b & IN_UP) sy = 1; if (b & IN_DOWN) sy = -1;
+            if (b & IN_LEFT) sx = -1;
+            if (b & IN_RIGHT) sx = 1;
+            if (b & IN_UP) sy = 1;
+            if (b & IN_DOWN) sy = -1;
         } else {
             if (b & IN_UP) m |= W_UP;
             if (b & IN_DOWN) m |= W_DOWN;
