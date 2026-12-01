@@ -5,6 +5,11 @@ on:
     branches: [wiiu-port]
     paths:
       - "src/runtime/gx_vertex_decode.*"
+      - "src/runtime/guest_memory.*"
+      - "src/runtime/ppc.h"
+      - "src/runtime/runtime.cpp"
+      - "src/runtime/gx_render.cpp"
+      - "tests/guest_memory_test.cpp"
       - "src/runtime/gx_vertex_types.h"
       - "src/runtime/gx_vertex_pipeline.h"
       - "src/runtime/gx_vertex_lighting.cpp"
@@ -26,10 +31,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Configure focused test target
         working-directory: src
-        run: cmake -S . -B build-gx-decoder -DBUILD_GX_DECODER_TESTS=ON
+        run: cmake -S . -B build-gx-decoder -DBUILD_GX_DECODER_TESTS=ON -DBUILD_GUEST_MEMORY_TESTS=ON
       - name: Build focused test target
         working-directory: src
-        run: cmake --build build-gx-decoder --target gx_vertex_decode_test --parallel 2
+        run: cmake --build build-gx-decoder --target gx_vertex_decode_test guest_memory_test --parallel 2
       - name: Run focused tests
         working-directory: src
         run: ctest --test-dir build-gx-decoder --output-on-failure
