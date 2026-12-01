@@ -339,15 +339,15 @@ static void bind_textures(GX2PixelShader* pixel) {
         GX2Sampler& sampler = g_samplers[map];
         if (!g_samplerValid[map]) {
             GX2InitSampler(&sampler, GX2_TEX_CLAMP_MODE_CLAMP,
-                           GX2_TEX_XY_FILTER_MODE_NEAREST);
+                           GX2_TEX_XY_FILTER_MODE_POINT);
             g_samplerValid[map] = true;
         }
         GX2InitSamplerClamping(&sampler, clamp_mode(mode0),
                                clamp_mode(mode0 >> 2), GX2_TEX_CLAMP_MODE_CLAMP);
         const GX2TexXYFilterMode filter =
             (mode0 & (1u << 4)) ? GX2_TEX_XY_FILTER_MODE_LINEAR :
-                                  GX2_TEX_XY_FILTER_MODE_NEAREST;
-        GX2InitSamplerXYFilter(&sampler, filter, filter, GX2_TEX_ANISO_RATIO_1);
+                                  GX2_TEX_XY_FILTER_MODE_POINT;
+        GX2InitSamplerXYFilter(&sampler, filter, filter, GX2_TEX_ANISO_RATIO_NONE);
         GX2InitSamplerLOD(&sampler, (mode1 & 0xFF) / 16.0f,
                           ((mode1 >> 8) & 0xFF) ? ((mode1 >> 8) & 0xFF) / 16.0f : 1000.0f,
                           0.0f);
@@ -728,8 +728,11 @@ void gx_draw(uint8_t primitive, int vat, uint32_t count,
              const uint8_t* data, int vertexSize) {
     if (!count || !data || vertexSize <= 0)
         return;
-    if (!g_rendererReady || !gl_platform_init(kEfbWidth, kEfbHeight))
-        return;
+    if (!g_rendererReady) {
+        if (!gl_platform_init(kEfbWidth, kEfbHeight))
+            return;
+        g_rendererReady = true;
+    }
     ensure_frame();
 
     if (g_vertexSetupDirty || vat != g_vertexVat) {
@@ -765,8 +768,6 @@ void gx_draw(uint8_t primitive, int vat, uint32_t count,
 
     if (!draw_vertices(primitive, g_vertices))
         return;
-    ++g_gx.stats.prims;
-    g_gx.stats.verts += count;
 }
 
 #else
