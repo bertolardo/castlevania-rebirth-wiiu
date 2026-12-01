@@ -42,3 +42,9 @@ void gx_transform_vertex(const RawVtx& vertex, const DrawSetup& setup,
 void gx_setup_vertex_pipeline(DrawSetup& setup, const uint32_t* cp,
                               const uint32_t* xf_memory, const uint32_t* xf_registers,
                               int vat, int efb_width, int efb_height);
+
+// Resolve an indexed GX attribute address into readable guest-memory bytes.
+// A platform backend supplies its own address-to-pointer mapping.
+using GXGuestMemoryResolver = const uint8_t* (*)(uint32_t guest_address, void* user);
+void gx_decode_vertex(const DrawSetup& setup, const uint8_t*& stream, RawVtx& vertex,
+                      GXGuestMemoryResolver resolver, void* user);
