@@ -31,6 +31,10 @@ jobs:
           if [ -n "$missing" ]; then
             dkp-pacman -Sy --noconfirm --needed $missing
           fi
+          echo "DEVKITPRO=$DEVKITPRO"
+          echo "WUT_ROOT=$DEVKITPRO/wut"
+          dkp-pacman -Q wut wut-tools || true
+          find "$DEVKITPRO" -path "*/coreinit/memory.h" -o -path "*/gx2/draw.h" | head -40
       - name: Build native Wii U RPX
         run: make -C src -f Makefile.wiiu
       - name: Upload RPX
