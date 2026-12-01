@@ -18,7 +18,7 @@ The upstream runtime is currently a desktop host:
 ## Porting milestones
 
 1. **Build-system and platform isolation**
-   - Add an explicit Wii U target/toolchain path using devkitPro `wut`.
+   - Add an explicit Wii U target/toolchain path using devkitPro `wut` and the CafeGLSL static portlib.
    - Stop compiling desktop SDL/EGL/GL sources for the Wii U target.
    - Keep desktop builds unchanged.
 2. **GX2 graphics backend**
