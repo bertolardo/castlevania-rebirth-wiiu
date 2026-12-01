@@ -15,6 +15,7 @@
 #include "gx_tex.h"
 #include "gx_render.h"
 #include "gx_vertex_decode.h"
+#include "gx_vertex_types.h"
 #include "config.h"
 #include "audio_ring.h"
 #include <vector>
@@ -46,7 +47,6 @@ static long g_fdump = getenv("FRAMEDUMP") ? atol(getenv("FRAMEDUMP")) : -1;
 static int g_frame_draws = 0;
 static std::string g_frame_tex;
 
-struct Vtx { float pos[4]; float c0[4]; float c1[4]; float tc[8][3]; };
 
 // TEV register / konst values (BP 0xE0-0xE7 share addresses; bit 23 selects konst)
 static float g_tevreg[4][4] = {{0}}, g_konst[4][4] = {{0}};
@@ -187,15 +187,6 @@ static inline float xff(uint32_t addr) { return u2f(addr < 0x1000 ? g_gx.xf_mem[
 static inline void col_u32(uint32_t v, float* o) { o[0] = (v >> 24) / 255.f; o[1] = ((v >> 16) & 255) / 255.f; o[2] = ((v >> 8) & 255) / 255.f; o[3] = (v & 255) / 255.f; }
 
 // ---------------------------------------------------------------- vertex decode
-struct RawVtx {
-    float pos[3] = {0, 0, 0};
-    float nrm[9] = {0, 0, 1, 0, 0, 0, 0, 0, 0};
-    float col[2][4] = {{1, 1, 1, 1}, {1, 1, 1, 1}};
-    float tex[8][2] = {{0}};
-    int pnidx;
-    int texidx[8];
-    bool has_nrm = false, has_col[2] = {false, false};
-};
 
 // Vertex processing is done per draw in two parts: everything that depends only on
 // CP/XF register state (vertex format, matrices' locations, lighting setup, texgen
