@@ -1,10 +1,10 @@
 # GX2 backend design notes
 
-Status: analysis only; no GX2 code is claimed to be implemented or tested yet.
+Status: an experimental GX2 backend is implemented in `runtime/gx_render_wiiu.cpp` and builds are being driven by devkitPro/WUT CI. It has not been validated on Wii U hardware and is not feature-complete; in particular, packed/depth EFB copies, DRC mirroring, and edge-case TEV behavior remain incomplete.
 
 ## Existing reusable GX work
 
-The current runtime already handles much of the emulated GX command semantics independently of the desktop API:
+The current runtime handles much of the emulated GX command semantics independently of the desktop API:
 
 - `gx_fifo.cpp`: parses FIFO opcodes, CP/XF/BP writes, display lists and primitive batches; raises PE draw-done/token interrupts.
 - `gx_state.h`: stores CP, BP, XF memory/register state and exposes renderer hooks.
@@ -27,7 +27,7 @@ The current `gx_render.cpp` directly owns OpenGL objects and calls GL throughout
 | EFB resolve/readback and EFB-to-texture copies | GX2 surface resolve/copy paths preserving guest-visible formats and layout |
 | XFB presentation | GX2 scan-buffer / TV and DRC presentation path |
 
-The table is a responsibility map, not a claim that the APIs are one-to-one equivalents. Exact GX2 calls and supported formats must be checked against the selected wut/libogc headers and hardware behavior.
+The table is a responsibility map, not a claim that the APIs are one-to-one equivalents. The initial backend uses WUT GX2/WHB APIs and the static CafeGLSL portlib (`libcafeglsl.a`); exact state equivalence and supported formats still require hardware validation.
 
 ## Proposed separation
 
@@ -37,7 +37,7 @@ Candidate split:
 
 1. `gx_render_core.cpp`: CPU-side GX semantics, decoded vertex representation, BP/XF interpretation and EFB copy bookkeeping.
 2. `gx_backend_gl.cpp`: current desktop OpenGL implementation, initially moved with behavior unchanged.
-3. `gx_backend_gx2.cpp`: native GX2 resource creation, shader/fetch setup, state translation, draw submission and EFB/XFB operations.
+3. `gx_render_wiiu.cpp`: current native GX2 resource creation, static CafeGLSL shader/fetch setup, state translation, draw submission and partial EFB/XFB operations. It remains incomplete and should be split further only after behavior is stable.
 4. A small backend interface for init/shutdown, begin/end frame, state changes, texture upload/bind, draw batch, EFB copy and present.
 
 This split should be done incrementally with desktop screenshots/regression runs after each extraction. Do not mix the refactor with GX2 rendering changes in one unreviewable patch.
@@ -57,8 +57,8 @@ This split should be done incrementally with desktop screenshots/regression runs
 1. Preserve the current OpenGL renderer as the desktop reference backend.
 2. Introduce a backend interface without changing rendering behavior.
 3. Move the current GL implementation behind that interface and verify the desktop build.
-4. Add GX2 initialization and a minimal clear/present test in a separate Wii U target.
-5. Add GX2 vertex fetch/draw, then texture sampling and TEV, then EFB copy/depth behavior.
+4. Complete and hardware-check GX2 initialization, clear/present, vertex fetch/draw, texture sampling and TEV.
+5. Implement packed/depth EFB copy formats and TV/DRC presentation, then validate interrupt ordering and resource lifetime.
 6. Only after graphics works, integrate the native input/audio/platform runtime and RPX packaging.
 
 ## Build constraint
