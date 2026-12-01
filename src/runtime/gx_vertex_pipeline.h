@@ -32,3 +32,8 @@ struct DrawSetup {
 void gx_light_channel(const ChanP& channel, const LightP lights[8], bool alpha,
                       const float* vertex_position, const float* normal,
                       const float* vertex_color, float* output);
+
+// Transform one decoded GX vertex using explicit XF memory and draw state.
+// This function is independent of the graphics API/backend.
+void gx_transform_vertex(const RawVtx& vertex, const DrawSetup& setup,
+                         const uint32_t* xf_memory, Vtx& output);
