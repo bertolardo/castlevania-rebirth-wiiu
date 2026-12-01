@@ -48,17 +48,58 @@ uint32_t mmio_read(uint32_t a, int size);
 void mmio_write(uint32_t a, uint32_t v, int size);
 void fifo_write(uint32_t v, int size);
 
+// The desktop recompiler usually runs on little-endian hosts, but Espresso is
+// a big-endian PowerPC. Guest Wii RAM is always stored in big-endian byte order;
+// only little-endian hosts need a byte swap when converting scalar values.
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && \
+    (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+#define PPC_HOST_BIG_ENDIAN 1
+#else
+#define PPC_HOST_BIG_ENDIAN 0
+#endif
+
+static inline uint16_t guest_be16_to_host(uint16_t value) {
+#if PPC_HOST_BIG_ENDIAN
+    return value;
+#else
+    return __builtin_bswap16(value);
+#endif
+}
+static inline uint32_t guest_be32_to_host(uint32_t value) {
+#if PPC_HOST_BIG_ENDIAN
+    return value;
+#else
+    return __builtin_bswap32(value);
+#endif
+}
+static inline uint64_t guest_be64_to_host(uint64_t value) {
+#if PPC_HOST_BIG_ENDIAN
+    return value;
+#else
+    return __builtin_bswap64(value);
+#endif
+}
+static inline uint16_t host_to_guest_be16(uint16_t value) {
+    return guest_be16_to_host(value);
+}
+static inline uint32_t host_to_guest_be32(uint32_t value) {
+    return guest_be32_to_host(value);
+}
+static inline uint64_t host_to_guest_be64(uint64_t value) {
+    return guest_be64_to_host(value);
+}
+
 static inline bool is_mmio(uint32_t a) { return (a & 0xFE000000u) == 0xCC000000u; }
 static inline uint8_t R8(uint32_t a) { if (is_mmio(a)) return (uint8_t)mmio_read(a, 1); return MEM[xl(a)]; }
-static inline uint16_t R16(uint32_t a) { if (is_mmio(a)) return (uint16_t)mmio_read(a, 2); uint16_t v; memcpy(&v, MEM + xl(a), 2); return __builtin_bswap16(v); }
-static inline uint32_t R32(uint32_t a) { if (is_mmio(a)) return mmio_read(a, 4); uint32_t v; memcpy(&v, MEM + xl(a), 4); return __builtin_bswap32(v); }
+static inline uint16_t R16(uint32_t a) { if (is_mmio(a)) return (uint16_t)mmio_read(a, 2); uint16_t v; memcpy(&v, MEM + xl(a), 2); return guest_be16_to_host(v); }
+static inline uint32_t R32(uint32_t a) { if (is_mmio(a)) return mmio_read(a, 4); uint32_t v; memcpy(&v, MEM + xl(a), 4); return guest_be32_to_host(v); }
 static inline float RF32(uint32_t a) { return u2f(R32(a)); }
-static inline uint64_t R64(uint32_t a) { uint64_t v; memcpy(&v, MEM + xl(a), 8); return __builtin_bswap64(v); }
+static inline uint64_t R64(uint32_t a) { uint64_t v; memcpy(&v, MEM + xl(a), 8); return guest_be64_to_host(v); }
 static inline double RF64(uint32_t a) { return u2d(R64(a)); }
 static inline void W8(uint32_t a, uint8_t v) { if (is_mmio(a)) { mmio_write(a, v, 1); return; } MEM[xl(a)] = v; }
-static inline void W16(uint32_t a, uint16_t v) { if (is_mmio(a)) { mmio_write(a, v, 2); return; } v = __builtin_bswap16(v); memcpy(MEM + xl(a), &v, 2); }
-static inline void W32(uint32_t a, uint32_t v) { if (is_mmio(a)) { mmio_write(a, v, 4); return; } v = __builtin_bswap32(v); memcpy(MEM + xl(a), &v, 4); }
-static inline void W64(uint32_t a, uint64_t v) { v = __builtin_bswap64(v); memcpy(MEM + xl(a), &v, 8); }
+static inline void W16(uint32_t a, uint16_t v) { if (is_mmio(a)) { mmio_write(a, v, 2); return; } v = host_to_guest_be16(v); memcpy(MEM + xl(a), &v, 2); }
+static inline void W32(uint32_t a, uint32_t v) { if (is_mmio(a)) { mmio_write(a, v, 4); return; } v = host_to_guest_be32(v); memcpy(MEM + xl(a), &v, 4); }
+static inline void W64(uint32_t a, uint64_t v) { v = host_to_guest_be64(v); memcpy(MEM + xl(a), &v, 8); }
 static inline void WF64(uint32_t a, double v) { W64(a, d2u(v)); }
 static inline void WF32(uint32_t a, float v) { W32(a, f2u(v)); }
 
