@@ -20,4 +20,4 @@ jobs:
       - name: Check Python syntax
         run: python3 -m py_compile tools/package_wup.py tests/test_package_wup.py
       - name: Test metadata and WUP assembly
-        run: python3 -m unittest tests.test_package_wup -v
+        run: python3 -m unittest discover -s tests -p 'test_package_wup.py' -v
