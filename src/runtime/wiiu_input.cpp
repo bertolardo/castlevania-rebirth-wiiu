@@ -7,7 +7,6 @@
 #include <whb/proc.h>
 #include <cstdlib>
 
-HostInput g_host_input{};
 
 namespace {
 bool g_vpad_ready = false;
