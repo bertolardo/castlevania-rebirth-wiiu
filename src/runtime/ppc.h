@@ -52,6 +52,7 @@ static inline void W8(uint32_t a, uint8_t v) { if (is_mmio(a)) { mmio_write(a, v
 static inline void W16(uint32_t a, uint16_t v) { if (is_mmio(a)) { mmio_write(a, v, 2); return; } v = __builtin_bswap16(v); memcpy(MEM + xl(a), &v, 2); }
 static inline void W32(uint32_t a, uint32_t v) { if (is_mmio(a)) { mmio_write(a, v, 4); return; } v = __builtin_bswap32(v); memcpy(MEM + xl(a), &v, 4); }
 static inline void W64(uint32_t a, uint64_t v) { v = __builtin_bswap64(v); memcpy(MEM + xl(a), &v, 8); }
+static inline void WF32(uint32_t a, float v) { W32(a, f2u(v)); }
 
 // ---------------- CR ----------------
 static inline void setcr(Ctx* c, int fld, uint32_t bits) {
