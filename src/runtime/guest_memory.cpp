@@ -4,7 +4,7 @@
 #include <cstring>
 
 #if defined(__WIIU__)
-#include <coreinit/memdefaultheap.h>
+#include <coreinit/memory.h>
 #endif
 
 uint8_t* g_guest_memory = nullptr;
@@ -15,7 +15,7 @@ bool guest_memory_init() {
 
 #if defined(__WIIU__)
     g_guest_memory = static_cast<uint8_t*>(
-        MEMAllocFromDefaultHeapEx(GUEST_MEMORY_SIZE, 0x100));
+        OSAllocFromSystem(GUEST_MEMORY_SIZE, 0x100));
 #else
     g_guest_memory = static_cast<uint8_t*>(std::calloc(1, GUEST_MEMORY_SIZE));
 #endif
@@ -30,7 +30,7 @@ void guest_memory_shutdown() {
     if (!g_guest_memory)
         return;
 #if defined(__WIIU__)
-    MEMFreeToDefaultHeap(g_guest_memory);
+    OSFreeToSystem(g_guest_memory);
 #else
     std::free(g_guest_memory);
 #endif
