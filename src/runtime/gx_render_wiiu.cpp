@@ -28,6 +28,7 @@
 #include <gx2/enum.h>
 #include <gx2/event.h>
 #include <gx2/registers.h>
+#include <gx2/mem.h>
 #include <gx2/sampler.h>
 #include <gx2/shaders.h>
 #include <gx2/surface.h>
@@ -179,6 +180,10 @@ static bool load_glsl_compiler() {
 
     g_initGLSLCompiler();
     return true;
+}
+
+static const uint8_t* gx_resolve_guest_memory(uint32_t address, void*) {
+    return guest_memory_ptr(address, 1);
 }
 
 static uint64_t hash_guest(uint32_t address, uint32_t size) {
@@ -832,6 +837,8 @@ void gx_draw(uint8_t primitive, int vat, uint32_t count,
     ++g_gx.stats.prims;
     g_gx.stats.verts += count;
 }
+
+void wiiu_renderer_shutdown();
 
 // Desktop-compatible platform hooks. All GX2 work stays on the game thread;
 // WHB owns the context and scan buffers.
