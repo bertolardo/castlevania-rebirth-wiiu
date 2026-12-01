@@ -15,6 +15,9 @@
 //   Both: Start/Enter = +, Back/Backspace = -, Guide/H = HOME.
 #include "hle.h"
 #include "hostinput.h"
+#if defined(__WIIU__)
+#include "wiiu_input.h"
+#endif
 #include "config.h"
 #include <vector>
 #include <string>
@@ -149,6 +152,9 @@ void hle_WPADProbe(Ctx* c) {
 
 // s32 KPADRead(s32 chan, KPADStatus* samples, u32 length)
 void hle_KPADRead(Ctx* c) {
+#if defined(__WIIU__)
+    wiiu_input_poll();
+#endif
     uint32_t chan = c->r[3], buf = c->r[4], len = c->r[5];
     if (chan != 0 || !buf || !len) { c->r[3] = 0; return; }
     static uint32_t prev = 0, cprev = 0;
