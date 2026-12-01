@@ -10,7 +10,7 @@ The current runtime already handles much of the emulated GX command semantics in
 - `gx_state.h`: stores CP, BP, XF memory/register state and exposes renderer hooks.
 - `gx_tex.cpp`: decodes GX tiled texture formats and palettes to RGBA data.
 - `gx_render.cpp`: decodes vertex streams, applies XF transforms/lighting/texgen on the CPU, tracks TEV state, and performs EFB copies.
-- `gx_shader.cpp`: converts BP TEV state into generated GLSL. The TEV state interpretation is reusable, but GLSL source is not a Wii U shader binary and must be replaced or translated.
+- `gx_shader.cpp`: converts BP TEV state into generated GLSL. The TEV state interpretation is reusable, but GLSL source is not a Wii U shader binary. The Wii U backend compiles the generated TEV GLSL using the static CafeGLSL portlib (`libcafeglsl.a`) and uploads the resulting GX2 vertex/pixel shaders.
 
 ## Desktop API surface to remove from the target build
 
@@ -18,7 +18,7 @@ The current `gx_render.cpp` directly owns OpenGL objects and calls GL throughout
 
 | Current GL responsibility | Wii U backend responsibility |
 | --- | --- |
-| Shader compile/link and uniforms | GX2 shader binaries, shader binding and uniform data upload |
+| Shader compile/link and uniforms | Static CafeGLSL compilation, GX2 shader binding and uniform data upload |
 | VAO/VBO and vertex attribute setup | GX2 fetch shader, vertex buffer and attribute formats |
 | EFB color/depth framebuffer and MSAA | GX2 color/depth buffers and supported multisample configuration |
 | Texture allocation, upload, sampler state | GX2 texture resources, texture upload and sampler state |
