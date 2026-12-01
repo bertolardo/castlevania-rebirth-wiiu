@@ -162,7 +162,10 @@ int32_t fs_ioctlv(uint32_t cmd, uint32_t nin, uint32_t nio, uint32_t vec) {
     static bool fslog = getenv("FS_LOG") != nullptr;
     if (fslog) { fprintf(g_log, "[fs] ioctlv %X nin=%u nio=%u", cmd, nin, nio);
         for (uint32_t k = 0; k < nin + nio; k++) fprintf(g_log, " [%08X/%X]", phys_to_guest(R32(vec + 8 * k)), R32(vec + 8 * k + 4));
-        if (nin) fprintf(g_log, " %s", (const char*)(MEM + xl(phys_to_guest(R32(vec))))); fprintf(g_log, "\n"); }
+        if (nin)
+            fprintf(g_log, " %s", (const char*)(MEM + xl(phys_to_guest(R32(vec)))));
+        fprintf(g_log, "\n");
+    }
     auto vptr = [&](int i) { return phys_to_guest(R32(vec + 8 * i)); };
     auto vlen = [&](int i) { return R32(vec + 8 * i + 4); };
     std::error_code ec;
