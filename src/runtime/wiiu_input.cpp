@@ -28,7 +28,7 @@ void map_button(uint32_t hold, VPADButtons button, uint32_t logical, uint32_t& o
 void wiiu_input_init() {
     if (g_vpad_ready)
         return;
-    VPADInit();
+    // VPADRead is available after CafeOS process startup; VPADInit is deprecated.
     g_vpad_ready = true;
 }
 
@@ -83,7 +83,7 @@ void wiiu_input_poll() {
 void wiiu_input_shutdown() {
     if (!g_vpad_ready)
         return;
-    VPADShutdown();
+    // VPADShutdown is deprecated and a no-op on current CafeOS versions.
     g_vpad_ready = false;
     g_host_input = HostInput{};
 }
