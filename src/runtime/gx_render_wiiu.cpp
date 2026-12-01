@@ -317,8 +317,11 @@ static bool load_texture_from_ram(int map, TextureEntry*& entryOut) {
         key ^= uint64_t(tlut) << 40;
 
     TextureEntry& entry = g_textureCache[key];
-    const uint64_t hash = hash_guest(address, bytes);
-    if (!hash) return false;
+    uint64_t hash = hash_guest(address, bytes);
+    if (format >= 8 && format <= 10) {
+        for (uint32_t i = 0; i < 512; ++i)
+            hash = (hash ^ g_tmem[(tlutAddress + i) & 0xFFFFF]) * 1099511628211ull;
+    }
     if (entry.checkedEpoch != g_textureEpoch || entry.hash != hash) {
         std::vector<uint32_t> pixels;
         tex_decode(guest_memory_ptr(address, bytes), format, width, height,
@@ -456,7 +459,7 @@ static Program* get_program() {
             !WHBGfxInitShaderAttribute(&g_shaderGroup, "a_c1", 0,
                                        offsetof(Vtx, c1), GX2_ATTRIB_FORMAT_FLOAT_32_32_32_32)) {
             std::fprintf(g_log, "[GX2] failed to define vertex attributes\n");
-            FreeShaders(program.vertex, program.pixel);
+            g_freeShaders(program.vertex, program.pixel);
             return nullptr;
         }
         for (uint32_t i = 0; i < 8; ++i) {
@@ -466,13 +469,13 @@ static Program* get_program() {
                     offsetof(Vtx, tc) + sizeof(float) * 3 * i,
                     GX2_ATTRIB_FORMAT_FLOAT_32_32_32)) {
                 std::fprintf(g_log, "[GX2] failed to define texture coordinate attribute %u\n", i);
-                FreeShaders(program.vertex, program.pixel);
+                g_freeShaders(program.vertex, program.pixel);
                 return nullptr;
             }
         }
         if (!WHBGfxInitFetchShader(&g_shaderGroup)) {
             std::fprintf(g_log, "[GX2] failed to create fetch shader\n");
-            FreeShaders(program.vertex, program.pixel);
+            g_freeShaders(program.vertex, program.pixel);
             return nullptr;
         }
         g_fetchReady = true;
