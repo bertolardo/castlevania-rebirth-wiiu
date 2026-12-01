@@ -1,0 +1,29 @@
+#pragma once
+#include <cstdint>
+
+// Renderer-neutral description of the GX vertex pipeline.
+// These structures contain decoded CP/XF state only; no graphics API types.
+struct LightP { float col[4]; float a0, a1, a2, k0, k1, k2; float lp[3], ld[3]; };
+struct ChanP {
+    bool light, mat_vtx, amb_vtx, attn, spot;
+    int dfn, nl;
+    uint8_t li[8];
+    float mat[4], amb[4];
+};
+struct DrawSetup {
+    // vertex format
+    bool pn_direct; bool tex_direct[8];
+    int pt, pcnt, pfmt; float pscale;
+    int nt, nfmt, nn; bool idx3; float nscale; int nsize;
+    int ct[2], cfmt[2];
+    int tt[8], tcnt[8], tfmt[8]; float tscale[8];
+    int def_pn, def_tex[8];
+    uint32_t abase[16], astride[16];
+    // transform
+    float P[6]; bool ortho;
+    float vx0, vx1, vy0, vy1, vz0, vz1;   // clip-space viewport mapping
+    int ncol, ntg; bool dual;
+    uint32_t tginfo[8], pinfo[8];
+    ChanP ch[2][2];   // [channel][0 = color, 1 = alpha]
+    LightP lights[8];
+};
