@@ -49,6 +49,22 @@ static void test_renderer_neutral_transform() {
 
 static bool near(float a, float b) { return std::fabs(a - b) < 0.0001f; }
 
+static void test_renderer_neutral_setup() {
+    DrawSetup setup{};
+    uint32_t cp_registers[256] = {};
+    uint32_t xf_memory[0x1000] = {};
+    uint32_t xf_registers[0x100] = {};
+    cp_registers[0x50] = 1u | (1u << 9);
+    cp_registers[0x70] = 1u;
+    xf_registers[0x09] = 1u;
+    xf_registers[0x3F] = 2u;
+    xf_registers[0x12] = 1u;
+    gx_setup_vertex_pipeline(setup, cp_registers, xf_memory, xf_registers, 0, 640, 528);
+    assert(setup.pn_direct);
+    assert(setup.pt == 1 && setup.pcnt == 3);
+    assert(setup.ncol == 1 && setup.ntg == 2 && setup.dual);
+}
+
 static void test_renderer_neutral_lighting() {
     ChanP channel{};
     LightP lights[8]{};
@@ -75,6 +91,7 @@ static void test_renderer_neutral_lighting() {
 }
 
 int main() {
+    test_renderer_neutral_setup();
     test_renderer_neutral_lighting();
     test_renderer_neutral_transform();
     {
