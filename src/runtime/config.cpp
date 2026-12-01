@@ -32,6 +32,25 @@ static std::string trim(std::string s) {
 }
 
 void config_load(const char* exe_path) {
+#if defined(__WIIU__)
+    (void)exe_path;
+    g_ini_path = "fs:/vol/save/castlevania.ini";
+    FILE* f = fopen(g_ini_path.c_str(), "r");
+    const bool write_defaults = !f;
+    if (f) {
+        char line[512];
+        while (fgets(line, sizeof line, f)) {
+            std::string l = trim(line);
+            if (l.empty() || l[0] == ';' || l[0] == '#' || l[0] == '[') continue;
+            size_t eq = l.find('=');
+            if (eq == std::string::npos) continue;
+            set(trim(l.substr(0, eq)), trim(l.substr(eq + 1)));
+        }
+        fclose(f);
+    }
+    if (write_defaults) config_save();
+    return;
+#else
     std::string dir = exe_path ? exe_path : "";
     size_t slash = dir.find_last_of("/\\");
     dir = slash == std::string::npos ? "" : dir.substr(0, slash + 1);
@@ -61,6 +80,7 @@ void config_load(const char* exe_path) {
     fprintf(stderr, "[config] resolution x%d, %s, vsync %d, controls %s\n", g_cfg.resolution_scale,
             g_cfg.widescreen ? "16:9" : "4:3", g_cfg.vsync, g_cfg.controls.c_str());
     if (write_defaults) config_save();
+#endif
 }
 
 void config_save() {
