@@ -14,6 +14,7 @@
 #include "gx_state.h"
 #include "gx_tex.h"
 #include "gx_render.h"
+#include "gx_vertex_decode.h"
 #include "config.h"
 #include "audio_ring.h"
 #include <vector>
@@ -200,26 +201,7 @@ struct RawVtx {
 // CP/XF register state (vertex format, matrices' locations, lighting setup, texgen
 // configuration, projection/viewport) is unpacked once into DrawSetup, then each
 // vertex is decoded and transformed with plain loops over that.
-static inline float read_comp(int fmt, float scale, const uint8_t*& p) {
-    switch (fmt) {
-        case 0: return *p++ * scale;
-        case 1: return (int8_t)*p++ * scale;
-        case 2: { uint16_t v = (uint16_t)(p[0] << 8 | p[1]); p += 2; return v * scale; }
-        case 3: { int16_t v = (int16_t)(p[0] << 8 | p[1]); p += 2; return v * scale; }
-        default: { uint32_t v = (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; p += 4; return u2f(v); }
-    }
-}
-static inline void read_color(int fmt, const uint8_t*& p, float* o) {
-    uint32_t v;
-    switch (fmt) {
-        case 0: v = p[0] << 8 | p[1]; p += 2; o[0] = ((v >> 11) & 31) / 31.f; o[1] = ((v >> 5) & 63) / 63.f; o[2] = (v & 31) / 31.f; o[3] = 1; break;
-        case 1: o[0] = p[0] / 255.f; o[1] = p[1] / 255.f; o[2] = p[2] / 255.f; o[3] = 1; p += 3; break;
-        case 2: o[0] = p[0] / 255.f; o[1] = p[1] / 255.f; o[2] = p[2] / 255.f; o[3] = 1; p += 4; break;
-        case 3: v = p[0] << 8 | p[1]; p += 2; o[0] = ((v >> 12) & 15) / 15.f; o[1] = ((v >> 8) & 15) / 15.f; o[2] = ((v >> 4) & 15) / 15.f; o[3] = (v & 15) / 15.f; break;
-        case 4: v = p[0] << 16 | p[1] << 8 | p[2]; p += 3; o[0] = ((v >> 18) & 63) / 63.f; o[1] = ((v >> 12) & 63) / 63.f; o[2] = ((v >> 6) & 63) / 63.f; o[3] = (v & 63) / 63.f; break;
-        default: o[0] = p[0] / 255.f; o[1] = p[1] / 255.f; o[2] = p[2] / 255.f; o[3] = p[3] / 255.f; p += 4; break;
-    }
-}
+
 
 struct LightP { float col[4]; float a0, a1, a2, k0, k1, k2; float lp[3], ld[3]; };
 struct ChanP {
@@ -327,7 +309,7 @@ static void decode_vertex(const uint8_t*& p, RawVtx& v) {
     if (d.pt) {
         const uint8_t* q = d.pt >= 2 ? index_ptr(p, d.pt, 0) : nullptr;
         const uint8_t*& r = q ? q : p;
-        for (int i = 0; i < d.pcnt; i++) v.pos[i] = read_comp(d.pfmt, d.pscale, r);
+        for (int i = 0; i < d.pcnt; i++) v.pos[i] = gx_read_comp(d.pfmt, d.pscale, r);
     }
     if (d.nt) {
         if (d.nt >= 2) {
@@ -343,7 +325,7 @@ static void decode_vertex(const uint8_t*& p, RawVtx& v) {
     }
     for (int k = 0; k < 2; k++) {
         if (!d.ct[k]) continue;
-        if (d.ct[k] >= 2) { const uint8_t* q = index_ptr(p, d.ct[k], 2 + k); read_color(d.cfmt[k], q, v.col[k]); }
+        if (d.ct[k] >= 2) { const uint8_t* q = index_ptr(p, d.ct[k], 2 + k); gx_read_color(d.cfmt[k], q, v.col[k]); }
         else read_color(d.cfmt[k], p, v.col[k]);
         v.has_col[k] = true;
     }
