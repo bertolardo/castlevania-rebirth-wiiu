@@ -52,6 +52,7 @@ static inline bool is_mmio(uint32_t a) { return (a & 0xFE000000u) == 0xCC000000u
 static inline uint8_t R8(uint32_t a) { if (is_mmio(a)) return (uint8_t)mmio_read(a, 1); return MEM[xl(a)]; }
 static inline uint16_t R16(uint32_t a) { if (is_mmio(a)) return (uint16_t)mmio_read(a, 2); uint16_t v; memcpy(&v, MEM + xl(a), 2); return __builtin_bswap16(v); }
 static inline uint32_t R32(uint32_t a) { if (is_mmio(a)) return mmio_read(a, 4); uint32_t v; memcpy(&v, MEM + xl(a), 4); return __builtin_bswap32(v); }
+static inline float RF32(uint32_t a) { return u2f(R32(a)); }
 static inline uint64_t R64(uint32_t a) { uint64_t v; memcpy(&v, MEM + xl(a), 8); return __builtin_bswap64(v); }
 static inline double RF64(uint32_t a) { return u2d(R64(a)); }
 static inline void W8(uint32_t a, uint8_t v) { if (is_mmio(a)) { mmio_write(a, v, 1); return; } MEM[xl(a)] = v; }
