@@ -68,12 +68,13 @@ bool wiiu_audio_init() {
     AXSetVoiceSrcRatio(g_voice, 1.0f);
 
     // One mono source is sent at equal gain to the left and right TV channels.
-    AXVoiceDeviceMixData mix[2]{};
+    AXVoiceDeviceMixData mix[6]{};
     for (auto& channel : mix) {
         channel.bus[0].volume = 0x7FFF;
         channel.bus[0].delta = 0;
     }
     AXSetVoiceDeviceMix(g_voice, AX_DEVICE_TYPE_TV, 0, mix);
+    AXSetVoiceDeviceMix(g_voice, AX_DEVICE_TYPE_DRC, 0, mix);
 
     AXVoiceVeData volume{};
     volume.volume = 0x7FFF;
@@ -101,7 +102,7 @@ void wiiu_audio_push(const int16_t* input, int frames) {
     // re-establish a safe lead instead of replaying stale samples.
     if (queued > kVoiceSamples / 2 || queued + static_cast<uint32_t>(frames) >= kVoiceSamples - 256) {
         g_write = (read + kInitialLeadSamples) % kVoiceSamples;
-        queued = kInitialLeadSamples;
+
     }
 
     const uint32_t count = std::min<uint32_t>(static_cast<uint32_t>(frames), kVoiceSamples - 256);
