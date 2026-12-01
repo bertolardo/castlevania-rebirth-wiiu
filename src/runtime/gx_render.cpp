@@ -188,7 +188,7 @@ static inline float xff(uint32_t addr) { return u2f(addr < 0x1000 ? g_gx.xf_mem[
 static inline void col_u32(uint32_t v, float* o) { o[0] = (v >> 24) / 255.f; o[1] = ((v >> 16) & 255) / 255.f; o[2] = ((v >> 8) & 255) / 255.f; o[3] = (v & 255) / 255.f; }
 
 static const uint8_t* gx_resolve_guest_memory(uint32_t address, void*) {
-    return MEM + xl(address);
+    return guest_memory_ptr(address, 1);
 }
 
 // ---------------------------------------------------------------- vertex decode
@@ -227,7 +227,7 @@ static std::unordered_map<uint32_t, CopyEntry> g_copies;   // EFB copies by dest
 
 static uint64_t hash_mem(uint32_t addr, uint32_t n) {
     uint64_t h = 1469598103934665603ull;
-    const uint8_t* p = MEM + (addr & 0x9FFFFFFFu);
+    const uint8_t* p = MEM + xl(addr & 0x9FFFFFFFu);
     for (uint32_t i = 0; i + 8 <= n; i += 8) { uint64_t v; memcpy(&v, p + i, 8); h = (h ^ v) * 1099511628211ull; }
     return h;
 }
@@ -348,7 +348,7 @@ static void bind_texmap(int m) {
                 uint32_t off = 0;
                 for (int l = 0; l < game_levels; l++) {
                     int lw = std::max(1, w >> l), lh = std::max(1, h >> l);
-                    tex_decode(MEM + ((addr + off) & 0x9FFFFFFFu), fmt, lw, lh, tlut_addr, tlut_fmt, px);
+                    tex_decode(MEM + xl((addr + off) & 0x9FFFFFFFu), fmt, lw, lh, tlut_addr, tlut_fmt, px);
                     glTexImage2D(GL_TEXTURE_2D, l, GL_RGBA8, lw, lh, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
                     off += tex_size_bytes(fmt, lw, lh);
                     if (l == 0) {
