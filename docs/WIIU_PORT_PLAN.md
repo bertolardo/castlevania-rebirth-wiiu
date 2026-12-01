@@ -10,8 +10,8 @@ The upstream runtime is currently a desktop host:
 - GX command processing is already separated from the emulated CPU in `runtime/gx_fifo.cpp`. It parses CP/XF/BP commands and sends vertex batches to the renderer through `gx_state.h` hooks.
 - The renderer/platform boundary is declared in `runtime/gx_render.h`: context init/current/release, frame presentation and event polling. The current implementations are desktop GL in `gl_platform_sdl.cpp` and headless EGL in `gl_platform_egl.cpp`.
 - `runtime/gx_render.cpp`, `gx_shader.cpp` and `gx_tex.cpp` implement the GX-to-OpenGL translation. A Wii U port needs a GX2 implementation of the rendering contract and of the GX state/shader/texture operations; simply swapping the window layer is not sufficient.
-- Input is currently supplied by the SDL host layer and translated to Wii Remote / Nunchuk / Classic Controller reports by `hle_input.cpp`. A native build needs Wii U VPAD/WPAD input and a deliberate mapping for the GamePad and Pro Controller.
-- Audio currently flows through the AX emulation/mixer and a desktop audio ring/device. The Wii U target needs an audio sink appropriate to Cafe/Wii U SDK APIs.
+- `wiiu_input.cpp` already provides a VPAD GamePad bridge and `hle_input.cpp` polls it when servicing KPAD calls. Pro Controller/WPAD support and real-device validation remain outstanding.
+- `wiiu_audio.cpp` already provides an initial Cafe AX voice sink for the recompiled 32 kHz stereo output. It folds stereo to mono and feeds a looping LPCM16 voice; TV/DRC routing, latency, clipping, and hardware playback still need validation.
 - Guest memory now uses a compact 88 MiB + 64 KiB backing allocation and translates Wii MEM1, MEM2, uncached mirrors and locked L1 cache aliases. The former fixed 4 GiB host virtual-address reservation has been removed; the mapping is covered by a standalone test target. DOL section/BSS loads validate guest ranges before copying.
 - The desktop runtime uses standard C++ threads, mutexes and condition variables. Their availability/behavior with the chosen Wii U toolchain must be checked, and thread/context ownership in the GX worker must be adapted if necessary.
 
@@ -19,8 +19,8 @@ The upstream runtime is currently a desktop host:
 
 1. **Build-system and platform isolation**
    - Add an explicit Wii U target/toolchain path using devkitPro `wut` and the CafeGLSL static portlib.
-   - Stop compiling desktop SDL/EGL/GL sources for the Wii U target.
-   - Keep desktop builds unchanged.
+   - The current `src/CMakeLists.txt` still builds the desktop `castlevania` target and links OpenGL/EGL or SDL2; it is not yet a Wii U build configuration.
+   - Stop compiling desktop SDL/EGL/GL sources for the Wii U target and keep desktop builds unchanged.
 2. **GX2 graphics backend**
    - Implement the existing renderer/platform boundary for GX2.
    - Translate the emulated EFB, GX state, shaders/TEV, textures, copies, depth and presentation to GX2 resources and commands.
@@ -29,10 +29,10 @@ The upstream runtime is currently a desktop host:
    - Continue auditing guest-memory call sites and DMA/cache alias semantics now that memory uses a compact translated backing store; replace desktop-specific startup, file access and profiling APIs with CafeOS services.
    - Audit HLE filesystem/NAND/title paths and thread/interrupt behavior on the target.
 4. **Input and audio**
-   - Add VPAD/WPAD input and GamePad/Pro Controller mapping. (GamePad VPAD mapping exists; Pro Controller and real-device validation remain.)
-   - Route the existing AX output to a Wii U audio output path while retaining timing and buffering. (Initial AX voice sink exists; timing and sound quality still need hardware testing.)
+   - Complete VPAD/WPAD input, including Pro Controller mapping, and validate button/stick semantics on hardware.
+   - Validate and tune the existing AX voice sink's sample rate, TV/DRC routing, buffering, clipping and shutdown behavior on hardware.
 5. **WUP packaging and validation**
-   - Build the native Wii U executable as an internal RPX, then assemble the complete installable WUP title package with its code/content/meta layout and required title metadata.
+   - Build the native Wii U executable as an internal RPX, then assemble the complete installable WUP title package with its code/content/meta layout and required title metadata. `tools/package_wup.sh` now wraps NUSPacker to create and structurally check the encrypted WUP directory from a prepared CCM input tree.
    - Keep the user's legally obtained WiiWare WAD and all extracted copyrighted game data outside the repository and outside distributable packages; the package must obtain/prepare game data from the user's own dump at runtime or through a documented local preparation step.
    - Define a dedicated Wii U title ID and package metadata rather than reusing the WiiWare title ID blindly.
    - Validate the resulting .wup structure and installation on hardware and/or Cemu under the appropriate homebrew environment; test boot, title screen, stage rendering, audio, input, suspend/resume and save persistence.
@@ -54,3 +54,8 @@ Do not start by adding a superficial GX2 window/context shim. First isolate plat
 ## Required final artifact
 
 The release target is **CastlevaniaReBirth-WiiU.wup**. A .rpx alone is not an acceptable release. The packaging stage must include the complete Wii U installable-title structure and metadata expected by the selected WUP packaging/install workflow. The title ID, product code, version, ticket/TMD generation, content encryption/signing requirements and install method must be explicitly settled and tested; none should be fabricated from the original WiiWare title ID. Do not include the original WAD, decrypted game content, or other copyrighted game assets in the repository or release.
+
+
+### Local WUP packaging helper
+
+`tools/package_wup.sh` accepts a prepared `code/`, `content/`, `meta/` tree, requires the built RPX and the user's prepared `content/game/` extraction, then invokes a separately installed NUSPacker. The title key, common key, and NUSPacker path are supplied through environment variables and are never committed. The helper is packaging infrastructure only: it does not yet create the RPX, generate the metadata tree, or prove that the game boots.
