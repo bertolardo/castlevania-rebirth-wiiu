@@ -29,8 +29,8 @@ The upstream runtime is currently a desktop host:
    - Continue auditing guest-memory call sites and DMA/cache alias semantics now that memory uses a compact translated backing store; replace desktop-specific startup, file access and profiling APIs with CafeOS services.
    - Audit HLE filesystem/NAND/title paths and thread/interrupt behavior on the target.
 4. **Input and audio**
-   - Add VPAD/WPAD input and GamePad/Pro Controller mapping.
-   - Route the existing AX output to a Wii U audio output path while retaining timing and buffering.
+   - Add VPAD/WPAD input and GamePad/Pro Controller mapping. (GamePad VPAD mapping exists; Pro Controller and real-device validation remain.)
+   - Route the existing AX output to a Wii U audio output path while retaining timing and buffering. (Initial AX voice sink exists; timing and sound quality still need hardware testing.)
 5. **WUP packaging and validation**
    - Build the native Wii U executable as an internal RPX, then assemble the complete installable WUP title package with its code/content/meta layout and required title metadata.
    - Keep the user's legally obtained WiiWare WAD and all extracted copyrighted game data outside the repository and outside distributable packages; the package must obtain/prepare game data from the user's own dump at runtime or through a documented local preparation step.
