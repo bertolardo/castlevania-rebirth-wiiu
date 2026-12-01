@@ -12,6 +12,7 @@ void gx_cp_written();
 #include <thread>
 #include <chrono>
 #include <algorithm>
+#include <cstdlib>
 void gx_flush_idle();
 
 GXState g_gx;
@@ -206,8 +207,14 @@ static void gx_thread() {
 void fifo_write(uint32_t v, int size) {
     g_gx.stats.fifo_bytes += size;
     if (g_threaded < 0) {
+#if defined(__WIIU__)
+        // GX2 and WHB own the Cafe graphics context. Parse on the current emulated
+        // CPU thread instead of moving GX2 work to the desktop-only FIFO worker.
+        g_threaded = 0;
+#else
         g_threaded = getenv("GX_SYNC") ? 0 : 1;
         if (g_threaded) { g_ring = new uint8_t[kRing]; std::thread(gx_thread).detach(); }
+#endif
     }
     if (!g_threaded) {
         if (size == 4) { g_fifo.push_back(v >> 24); g_fifo.push_back(v >> 16); g_fifo.push_back(v >> 8); g_fifo.push_back(v); }
