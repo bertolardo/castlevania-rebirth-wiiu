@@ -4,7 +4,7 @@
 #include <cstring>
 
 #if defined(__WIIU__)
-#include <coreinit/memory.h>
+#include <coreinit/memdefaultheap.h>
 #endif
 
 uint8_t* g_guest_memory = nullptr;
