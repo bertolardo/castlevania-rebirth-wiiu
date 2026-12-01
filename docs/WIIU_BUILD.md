@@ -13,7 +13,7 @@ docker run --rm -v "$PWD:/workspace" -w /workspace \
   make -C src -f Makefile.wiiu
 ```
 
-The expected output is `src/CastlevaniaReBirth.rpx`. The current renderer is experimental: depth/packed EFB copies and full GamePad (DRC) mirroring still need implementation and hardware testing. A successful RPX build alone does not mean the game has been play-tested.
+The expected output is `src/CastlevaniaReBirth.rpx`. The current GX2 renderer is experimental: packed/intensity/depth EFB copies, full GamePad (DRC) mirroring, edge-case TEV behavior and hardware testing remain outstanding. The RPX is an intermediate build product; the requested user deliverable is the `.wup` archive created in the next step. A successful RPX build alone does not mean the game has been play-tested.
 
 ## Prepare game data
 
