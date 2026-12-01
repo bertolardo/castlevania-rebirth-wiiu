@@ -1,0 +1,16 @@
+# Build against the same devkitPPC image used by the CafeGLSL release.
+# The static compiler artifact is installed into /opt/devkitpro/portlibs/wiiu.
+FROM ghcr.io/exzap/cafeglsl-wiiu:latest AS cafeglsl
+
+FROM ghcr.io/wiiu-env/devkitppc:20260504
+
+ENV DEVKITPRO=/opt/devkitpro \
+    DEVKITPPC=/opt/devkitpro/devkitPPC
+
+COPY --from=cafeglsl /artifacts/ /opt/devkitpro/
+
+RUN test -f /opt/devkitpro/wut/share/wut_rules \
+    && test -f /opt/devkitpro/portlibs/wiiu/include/cafeglsl/CafeGLSLCompiler.h \
+    && test -f /opt/devkitpro/portlibs/wiiu/lib/libcafeglsl.a
+
+WORKDIR /workspace
