@@ -798,10 +798,11 @@ void gx_draw(uint8_t primitive, int vat, uint32_t count,
         }
     }
 
+    // gx_fifo.cpp accounts for primitive and vertex statistics when it
+    // consumes the FIFO command. Keep the renderer backend side-effect free
+    // here so native draws are not counted twice.
     if (!draw_vertices(primitive, g_vertices, program))
         return;
-    ++g_gx.stats.prims;
-    g_gx.stats.verts += count;
 }
 
 void wiiu_renderer_shutdown();
