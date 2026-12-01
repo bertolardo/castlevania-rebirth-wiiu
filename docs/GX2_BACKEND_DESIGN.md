@@ -1,6 +1,6 @@
 # GX2 backend design notes
 
-Status: an experimental GX2 backend is implemented in `runtime/gx_render_wiiu.cpp` and builds are being driven by devkitPro/WUT CI. It has not been validated on Wii U hardware and is not feature-complete; in particular, packed/depth EFB copies, DRC mirroring, and edge-case TEV behavior remain incomplete.
+Status: an experimental GX2 backend is implemented in `runtime/gx_render_wiiu.cpp` and builds are being driven by devkitPro/WUT CI. It has not been validated on Wii U hardware and is not feature-complete; in particular, packed/depth EFB copies, half-resolution and intensity EFB copies, DRC mirroring, and edge-case TEV behavior remain incomplete.
 
 ## Existing reusable GX work
 
