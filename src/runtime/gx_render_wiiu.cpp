@@ -121,6 +121,7 @@ bool g_frameOpen = false;
 uint64_t g_frame = 0;
 uint64_t g_textureEpoch = 1;
 bool g_reportedCopyWarning = false;
+bool g_reportedDepthCopyWarning = false;
 int g_screenWidth = 1280;
 int g_screenHeight = 720;
 int g_viewX = 160;
@@ -348,7 +349,7 @@ static void bind_textures(GX2PixelShader* pixel) {
             transform.y = (g_viewY + copy->second.sy * g_scaleY) / g_screenHeight;
             transform.w = copy->second.width * g_scaleX / g_screenWidth;
             transform.h = copy->second.height * g_scaleY / g_screenHeight;
-        } else {
+        } else if (copy == g_efbCopies.end()) {
             TextureEntry* entry = nullptr;
             if (load_texture_from_ram(map, entry))
                 texture = &entry->texture.object;
@@ -618,8 +619,17 @@ static void copy_efb_to_texture(uint32_t value) {
     entry.sx = sx; entry.sy = sy; entry.width = width; entry.height = height;
     entry.format = copyFormat;
 
-    // The first native pass supports direct RGBA EFB copies. Other GX copy
-    // formats (intensity, packed RGB, and Z) require a conversion shader.
+    // The first native pass supports direct RGBA color snapshots. Packed
+    // color and intensity formats need a conversion pass; Z24 EFB copies must
+    // sample the depth surface rather than incorrectly copying the color buffer.
+    const bool depthCopy = (bp[0x43] & 7) == 3;
+    if (depthCopy) {
+        if (!g_reportedDepthCopyWarning) {
+            std::fprintf(g_log, "[GX2] Z-buffer EFB copies are not supported yet (format %d)\n", copyFormat);
+            g_reportedDepthCopyWarning = true;
+        }
+        return;
+    }
     if (copyFormat != 5 && copyFormat != 6) {
         if (!g_reportedCopyWarning) {
             std::fprintf(g_log, "[GX2] non-RGBA EFB copy format %d is not supported yet\n", copyFormat);
