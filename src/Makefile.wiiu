@@ -52,8 +52,8 @@ export OFILES_SRC
 export OFILES
 DEPENDS := $(OFILES:.o=.d)
 
-.PHONY: all clean
-all: $(OUTPUT).rpx
+.PHONY: all clean $(BUILD)
+all: $(BUILD)
 
 $(BUILD):
 	@mkdir -p $(BUILD)
