@@ -20,7 +20,9 @@ int main() {
     assert(xl(0x10000000u) == GUEST_MEM1_SIZE);
     assert(xl(0x70000000u) == GUEST_INVALID_OFFSET);
 
-    assert(guest_memory_init());
+    const bool initialized = guest_memory_init();
+    assert(initialized);
+    if (!initialized) return 1;
     assert(guest_memory_range_valid(0x80000000u, 4));
     assert(!guest_memory_range_valid(0x817FFFFFu, 2));
     assert(guest_memory_range_valid(0x90000000u, 4));
