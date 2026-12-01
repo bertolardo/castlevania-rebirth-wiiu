@@ -20,7 +20,7 @@
 #include "gx_vertex_pipeline.h"
 #include "config.h"
 
-#include <CafeGLSLCompiler.h>
+#include "cafeglsl_api.h"
 #include <coreinit/debug.h>
 #include <coreinit/dynload.h>
 #include <gx2/clear.h>
