@@ -24,7 +24,7 @@ CFLAGS += -O2 -Wall -Wno-unused-variable -Wno-unused-but-set-variable \
           -D__WIIU__ -D__WUT__ -std=gnu++17
 CXXFLAGS := $(CFLAGS)
 LDFLAGS = -g $(ARCH) $(RPXSPECS) -Wl,-Map,$(notdir $*.map)
-LIBS := -lwut
+LIBS := -lcafeglsl -lwut
 export LD := $(DEVKITPPC)/bin/powerpc-eabi-g++
 LIBDIRS := $(PORTLIBS) $(WUT_ROOT)
 
