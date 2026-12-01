@@ -108,6 +108,12 @@ static inline uint32_t divw(int32_t a, int32_t b) {
 static inline uint32_t divwu(uint32_t a, uint32_t b) { return b ? a / b : 0; }
 static inline uint32_t cntlz(uint32_t v) { return v ? __builtin_clz(v) : 32; }
 
+// Round a double-precision host value to the single-precision result
+// used by PowerPC single-precision arithmetic instructions.
+static inline double S(double value) {
+    return static_cast<double>(static_cast<float>(value));
+}
+
 // ---------------- FP helpers ----------------
 uint32_t fctiw(Ctx* c, double v, bool trunc);
 double fres(double v);
