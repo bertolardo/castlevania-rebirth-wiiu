@@ -1,0 +1,49 @@
+# GX renderer extraction map
+
+This document records the first safe extraction boundary for the Wii U port. It is intentionally an implementation map, not a claim that a GX2 renderer exists.
+
+## Current source shape
+
+`src/runtime/gx_render.cpp` is 1,106 lines and contains approximately 199 OpenGL calls. It currently owns all of the following:
+
+| Area | Current functions / source region | Porting treatment |
+|---|---|---|
+| GX vertex decoding and CPU transform | `read_comp`, `read_color`, `setup_vertex_pipeline`, `decode_vertex`, `light_channel`, `transform` (roughly lines 203-486) | Keep as renderer-independent CPU code initially. It consumes CP/XF state and emits the internal `Vtx` format. |
+| GX state tracking | `gx_cp_written`, `gx_xf_write`, `gx_xf_indexed`, `gx_bp_hook` | Keep the public hooks stable while moving their graphics side effects behind a backend interface. |
+| Shader compilation / TEV | `compile`, `get_prog` (lines 54-100) | OpenGL-specific. TEV register interpretation can be shared, but generated GLSL cannot be used as GX2 shader bytecode. |
+| EFB allocation and resolve | `create_efb`, `efb_read_fbo`, `resize_efb` | Replace with GX2 color/depth buffers and explicit resolve/copy behavior. Preserve 640x528 logical EFB semantics. |
+| Texture/sampler upload | `get_sampler`, `bind_texmap` | Reuse GX texture decoding in `gx_tex.cpp`; replace GL objects, sampler state, upload and padding operations. |
+| Pixel pipeline state | `apply_state`, `setup_draw_state` | Translate GX BP state into GX2 state objects. Must preserve blend, depth, alpha test, scissor, cull and TEV semantics. |
+| EFB copy / XFB output | `copy_convert`, `efb_copy_impl`, `efb_copy` | Dedicated GX2 workstream. Includes color/depth copy formats, scaling, destination memory and frame presentation. |
+| Draw submission | `gx_draw`, `gx_flush`, `gx_flush_idle`, `gx_state_changing` | Preserve batching and flush boundaries; backend owns GPU command submission and synchronization. |
+
+## Recommended extraction sequence
+
+1. **Freeze the current behavior.** Build and run the desktop target before refactoring; retain a known-good baseline and a reproducible gameplay/frame test.
+2. **Extract CPU vertex processing.** Move the CPU-only helpers and their private structs into a renderer-neutral translation unit. Do not change their arithmetic, data layout or call order in this step.
+3. **Define a narrow draw packet.** The renderer-neutral side should produce a packet containing transformed vertices plus a snapshot/reference to the GX state needed for the draw. Avoid exposing OpenGL types in this contract.
+4. **Wrap the existing GL implementation.** Make the current desktop renderer consume the packet through a backend interface. This is the regression checkpoint: desktop output must remain unchanged.
+5. **Add GX2 resource/state implementation.** Implement EFB, texture/sampler resources, shader programs, pipeline state and draw submission in separate steps, each with a small validation target.
+6. **Port EFB copies and presentation.** Do not treat frame presentation as equivalent to EFB copy; Wii GX copy behavior affects textures used by the game as well as the final XFB.
+7. **Only then wire Wii U platform services.** VPAD input, audio output, timing, memory reservation and thread primitives are independent blockers and should not be hidden inside renderer changes.
+
+## Constraints discovered in the current implementation
+
+- The renderer directly includes desktop GL headers and uses GL object types throughout the file. A compile-time switch alone will not make it build against GX2.
+- The current EFB is logically 640x528, while the presented XFB frame is tracked separately (default 640x480).
+- The renderer uses framebuffer blits, multisample resolve, sampler objects, VAOs/VBOs, generated GLSL, texture mipmaps and readback/conversion paths. These have no safe one-line GX2 substitutions.
+- `gx_tex.cpp` contains GX texture format decoding and is a better candidate for reuse than the GL texture upload code.
+- `gx_fifo.cpp` already parses CP/XF/BP commands and calls renderer hooks. Its FIFO parsing should remain independent of GX2 API calls.
+- `gx_shader.cpp` emits GLSL from TEV state. It is useful as a semantic reference, but GX2 requires native shader binaries/program setup; a GX2 shader generator or precompiled shader strategy remains necessary.
+
+## Acceptance checks for the first code refactor
+
+- Desktop build succeeds with the existing compiler/toolchain.
+- The game reaches the same first playable scene as the baseline.
+- Frame capture comparison shows no unexplained change in geometry, texture coordinates, TEV output, alpha, depth or EFB copy results.
+- FIFO statistics and draw/flush counts remain stable for the same deterministic run.
+- No OpenGL header or GL type leaks into the renderer-neutral translation unit or public backend contract.
+
+## Status
+
+This is an analysis artifact only. No GX2 backend, Wii U RPX, VPAD integration or Wii U runtime validation is implemented by this document.
