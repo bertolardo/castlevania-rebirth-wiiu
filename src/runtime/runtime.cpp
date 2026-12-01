@@ -2,6 +2,9 @@
 // Host runtime for the recompiled main.dol
 #include "ppc.h"
 #include "guest_memory.h"
+#if defined(__WIIU__)
+#include "wiiu_input.h"
+#endif
 #include "table.h"
 #include "funcs.h"
 #include "hle.h"
@@ -448,6 +451,10 @@ int main(int argc, char** argv) {
 #endif
     T0 = std::chrono::steady_clock::now();
     config_load(exe.c_str());
+#if defined(__WIIU__)
+    wiiu_input_init();
+    atexit(wiiu_input_shutdown);
+#endif
     reserve_guest();
     if (!title_init(root)) { fprintf(stderr, "no tmd.bin in %s\n", root); return 1; }
     uint32_t entry = load_dol((std::string(root) + "/main.dol").c_str());
