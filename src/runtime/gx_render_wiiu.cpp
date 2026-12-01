@@ -21,6 +21,8 @@
 #include "config.h"
 
 #include <CafeGLSLCompiler.h>
+#include <coreinit/debug.h>
+#include <coreinit/dynload.h>
 #include <gx2/clear.h>
 #include <gx2/draw.h>
 #include <gx2/enum.h>
@@ -134,6 +136,49 @@ int g_vertexVat = -1;
 std::vector<uint8_t> g_vertexScratch;
 std::vector<Vtx> g_vertices;
 
+using InitGLSLCompilerFn = void (*)();
+using DestroyGLSLCompilerFn = void (*)();
+using CompileShaderPairFn = GX2ShaderMode (*)(const char*, const char*, GLSLCompileMode,
+    GX2VertexShader**, GX2PixelShader**, char*, int, GLSL_COMPILER_FLAG);
+using FreeShadersFn = void (*)(GX2VertexShader*, GX2PixelShader*);
+
+OSDynLoad_Module g_glslModule = nullptr;
+InitGLSLCompilerFn g_initGLSLCompiler = nullptr;
+DestroyGLSLCompilerFn g_destroyGLSLCompiler = nullptr;
+CompileShaderPairFn g_compileShaderPair = nullptr;
+FreeShadersFn g_freeShaders = nullptr;
+
+static bool load_glsl_compiler() {
+    if (g_glslModule)
+        return true;
+
+    OSDynLoad_Error error = OSDynLoad_Acquire("glslcompiler", &g_glslModule);
+    if (error != OS_DYNLOAD_OK)
+        error = OSDynLoad_Acquire("fs:/vol/code/glslcompiler.rpl", &g_glslModule);
+    if (error != OS_DYNLOAD_OK) {
+        std::fprintf(g_log, "[GX2] CafeGLSL glslcompiler.rpl is missing; bundle it in the code volume\n");
+        return false;
+    }
+
+#define FIND_GLSL_EXPORT(symbol, target) \
+    do { \
+        if (OSDynLoad_FindExport(g_glslModule, OS_DYNLOAD_EXPORT_FUNC, symbol, \
+                reinterpret_cast<void**>(&(target))) != OS_DYNLOAD_OK) { \
+            std::fprintf(g_log, "[GX2] missing CafeGLSL export %s\n", symbol); \
+            return false; \
+        } \
+    } while (0)
+
+    FIND_GLSL_EXPORT("InitGLSLCompiler", g_initGLSLCompiler);
+    FIND_GLSL_EXPORT("DestroyGLSLCompiler", g_destroyGLSLCompiler);
+    FIND_GLSL_EXPORT("CompileShaderPair", g_compileShaderPair);
+    FIND_GLSL_EXPORT("FreeShaders", g_freeShaders);
+#undef FIND_GLSL_EXPORT
+
+    g_initGLSLCompiler();
+    return true;
+}
+
 static uint64_t hash_guest(uint32_t address, uint32_t size) {
     const uint8_t* data = guest_memory_ptr(address & 0x9FFFFFFFu, size);
     if (!data) return 0;
@@ -220,8 +265,8 @@ static bool snapshot_colour_buffer(Texture& texture) {
     if (!create_texture(texture, static_cast<int>(src.width), static_cast<int>(src.height)))
         return false;
     GX2DrawDone();
-    GX2CopySurface(&src, 0, &texture.object.surface, 0);
-    GX2Invalidate(GX2_INVALIDATE_MODE_COLOR_BUFFER,
+    GX2CopySurface(&src, 0, 0, &texture.object.surface, 0, 0);
+    GX2Invalidate(GX2_INVALIDATE_MODE_TEXTURE,
                   texture.object.surface.image, texture.object.surface.imageSize);
     GX2InitTextureRegs(&texture.object);
     return true;
@@ -299,6 +344,16 @@ static GX2TexClampMode clamp_mode(uint32_t mode) {
 
 static void bind_textures(GX2PixelShader* pixel) {
     for (auto& transform : g_copyTransforms) transform = TextureTransform{};
+    uint32_t samplerBase = 0;
+    if (pixel && pixel->samplerVars) {
+        for (uint32_t i = 0; i < pixel->samplerVarCount; ++i) {
+            const char* name = pixel->samplerVars[i].name;
+            if (name && std::strncmp(name, "u_tex", 5) == 0) {
+                samplerBase = pixel->samplerVars[i].location;
+                break;
+            }
+        }
+    }
     const int stages = static_cast<int>((g_gx.bp[0] >> 10) & 15) + 1;
     uint32_t used = 0;
     for (int stage = 0; stage < stages; ++stage) {
@@ -334,7 +389,7 @@ static void bind_textures(GX2PixelShader* pixel) {
         }
 
         if (texture)
-            GX2SetPixelTexture(texture, map);
+            GX2SetPixelTexture(texture, samplerBase + map);
 
         GX2Sampler& sampler = g_samplers[map];
         if (!g_samplerValid[map]) {
@@ -353,17 +408,9 @@ static void bind_textures(GX2PixelShader* pixel) {
                           0.0f);
     }
 
-    if (pixel && pixel->samplerVars) {
-        for (uint32_t i = 0; i < pixel->samplerVarCount; ++i) {
-            const char* name = pixel->samplerVars[i].name;
-            if (!name || std::strncmp(name, "u_tex", 5) != 0) continue;
-            const uint32_t location = pixel->samplerVars[i].location;
-            for (uint32_t map = 0; map < 8; ++map) {
-                if (used & (1u << map))
-                    GX2SetPixelSampler(&g_samplers[map], location + map);
-            }
-            break;
-        }
+    for (uint32_t map = 0; map < 8; ++map) {
+        if (used & (1u << map))
+            GX2SetPixelSampler(&g_samplers[map], samplerBase + map);
     }
 }
 
@@ -381,14 +428,14 @@ static Program* get_program() {
 
     char log[4096]{};
     Program program;
-    program.mode = CompileShaderPair(kVertexShader, pixelSource.c_str(),
+    program.mode = g_compileShaderPair(kVertexShader, pixelSource.c_str(),
                                      GLSL_COMPILE_REGISTER,
                                      &program.vertex, &program.pixel,
                                      log, sizeof(log), GLSL_COMPILER_FLAG_NONE);
     if (program.mode == GLSL_SHADER_MODE_ERROR ||
         !program.vertex || !program.pixel) {
         std::fprintf(g_log, "[GX2] TEV shader compile failed: %s\n", log);
-        FreeShaders(program.vertex, program.pixel);
+        g_freeShaders(program.vertex, program.pixel);
         return nullptr;
     }
     if (!g_fetchReady) {
@@ -425,13 +472,13 @@ static Program* get_program() {
     return &inserted.first->second;
 }
 
-static void ensure_frame() {
-    if (g_frameOpen) return;
+static bool ensure_frame() {
+    if (g_frameOpen) return true;
     WHBGfxBeginRender();
     WHBGfxBeginRenderTV();
     GX2ColorBuffer* colour = WHBGfxGetTVColourBuffer();
     GX2DepthBuffer* depth = WHBGfxGetTVDepthBuffer();
-    if (!colour || !depth) return;
+    if (!colour || !depth) return false;
 
     g_screenWidth = static_cast<int>(colour->surface.width);
     g_screenHeight = static_cast<int>(colour->surface.height);
@@ -448,9 +495,10 @@ static void ensure_frame() {
     GX2SetScissor(0, 0, static_cast<uint32_t>(g_screenWidth),
                   static_cast<uint32_t>(g_screenHeight));
     GX2SetRasterizerClipControl(TRUE, TRUE);
-    GX2ClearBuffersEx(colour, depth, 0.0f, 0.0f, 0.0f, 1.0f,
-                      1.0f, 0, GX2_CLEAR_FLAGS_DEPTH);
+    GX2ClearColor(colour, 0.0f, 0.0f, 0.0f, 1.0f);
+    GX2ClearDepthStencilEx(depth, 1.0f, 0, GX2_CLEAR_FLAGS_DEPTH);
     g_frameOpen = true;
+    return true;
 }
 
 static void apply_pixel_state() {
@@ -547,9 +595,8 @@ static bool upload_vertices(const std::vector<Vtx>& vertices) {
     return true;
 }
 
-static bool draw_vertices(uint8_t primitive, const std::vector<Vtx>& vertices) {
+static bool draw_vertices(uint8_t primitive, const std::vector<Vtx>& vertices, Program* program) {
     if (!upload_vertices(vertices)) return false;
-    Program* program = get_program();
     if (!program) return false;
     GX2SetShaderMode(program->mode);
     GX2SetFetchShader(&g_shaderGroup.fetchShader);
@@ -567,7 +614,6 @@ static bool draw_vertices(uint8_t primitive, const std::vector<Vtx>& vertices) {
     if (const GX2UniformVar* alpha = GX2GetPixelUniformVar(program->pixel, "u_aref"))
         GX2SetPixelUniformReg(alpha->offset, 1, aref);
 
-    bind_textures(program->pixel);
     apply_pixel_state();
 
     GX2PrimitiveMode mode = GX2_PRIMITIVE_MODE_TRIANGLES;
@@ -733,7 +779,7 @@ void gx_draw(uint8_t primitive, int vat, uint32_t count,
             return;
         g_rendererReady = true;
     }
-    ensure_frame();
+    if (!ensure_frame()) return;
 
     if (g_vertexSetupDirty || vat != g_vertexVat) {
         g_vertexSetupDirty = false;
@@ -741,6 +787,10 @@ void gx_draw(uint8_t primitive, int vat, uint32_t count,
         gx_setup_vertex_pipeline(g_drawSetup, g_gx.cp, g_gx.xf_mem,
                                  g_gx.xf_reg, vat, kEfbWidth, kEfbHeight);
     }
+
+    Program* program = get_program();
+    if (!program) return;
+    bind_textures(program->pixel);
 
     g_vertices.resize(count);
     const uint8_t* cursor = data;
@@ -754,7 +804,6 @@ void gx_draw(uint8_t primitive, int vat, uint32_t count,
 
     // GX EFB copies are represented by a full scan-buffer snapshot. Remap the
     // coordinates of vertices bound to a known copy to its saved source rectangle.
-    bind_textures(nullptr);
     for (auto& vertex : g_vertices) {
         for (uint32_t map = 0; map < 8; ++map) {
             const TextureTransform& transform = g_copyTransforms[map];
@@ -766,8 +815,66 @@ void gx_draw(uint8_t primitive, int vat, uint32_t count,
         }
     }
 
-    if (!draw_vertices(primitive, g_vertices))
+    if (!draw_vertices(primitive, g_vertices, program))
         return;
+}
+
+// Desktop-compatible platform hooks. All GX2 work stays on the game thread;
+// WHB owns the context and scan buffers.
+bool gl_platform_init(int, int) {
+    if (g_rendererReady) return true;
+    WHBProcInit();
+    if (!WHBGfxInit()) {
+        std::fprintf(g_log, "[GX2] WHBGfxInit failed\n");
+        return false;
+    }
+    if (!load_glsl_compiler()) {
+        WHBGfxShutdown();
+        WHBProcShutdown();
+        return false;
+    }
+    g_rendererReady = true;
+    return true;
+}
+
+void gl_platform_make_current() {}
+void gl_platform_release() {}
+void gl_platform_present(unsigned, int, int) {}
+bool gl_platform_poll() { return WHBProcIsRunning(); }
+
+void wiiu_renderer_shutdown() {
+    if (!g_rendererReady) return;
+    if (g_frameOpen) {
+        WHBGfxFinishRenderTV();
+        WHBGfxFinishRender();
+        g_frameOpen = false;
+    }
+    GX2DrawDone();
+    for (auto& item : g_programs)
+        if (g_freeShaders) g_freeShaders(item.second.vertex, item.second.pixel);
+    g_programs.clear();
+    for (auto& item : g_textureCache)
+        if (item.second.texture.allocated)
+            GX2RDestroySurfaceEx(&item.second.texture.object.surface,
+                GX2R_RESOURCE_BIND_TEXTURE | GX2R_RESOURCE_USAGE_GPU_READ |
+                GX2R_RESOURCE_USAGE_GPU_WRITE | GX2R_RESOURCE_USAGE_CPU_WRITE);
+    g_textureCache.clear();
+    for (auto& item : g_efbCopies)
+        if (item.second.snapshot.allocated)
+            GX2RDestroySurfaceEx(&item.second.snapshot.object.surface,
+                GX2R_RESOURCE_BIND_TEXTURE | GX2R_RESOURCE_USAGE_GPU_READ |
+                GX2R_RESOURCE_USAGE_GPU_WRITE | GX2R_RESOURCE_USAGE_CPU_WRITE);
+    g_efbCopies.clear();
+    if (GX2RBufferExists(&g_vertexBuffer))
+        GX2RDestroyBufferEx(&g_vertexBuffer,
+            GX2R_RESOURCE_BIND_VERTEX_BUFFER | GX2R_RESOURCE_USAGE_CPU_WRITE |
+            GX2R_RESOURCE_USAGE_GPU_READ);
+    if (g_destroyGLSLCompiler) g_destroyGLSLCompiler();
+    if (g_glslModule) OSDynLoad_Release(g_glslModule);
+    g_glslModule = nullptr;
+    g_rendererReady = false;
+    WHBGfxShutdown();
+    WHBProcShutdown();
 }
 
 #else
