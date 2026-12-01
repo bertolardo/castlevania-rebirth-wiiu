@@ -655,7 +655,7 @@ static void copy_efb_to_texture(uint32_t value) {
     const bool depthCopy = (bp[0x43] & 7) == 3;
     if (depthCopy) {
         if (!g_reportedDepthCopyWarning) {
-            std::fprintf(g_log, "[GX2] Z-buffer EFB copies are not supported yet (format %d)\\n", copyFormat);
+            std::fprintf(g_log, "[GX2] Z-buffer EFB copies are not supported yet (format %d)\n", copyFormat);
             g_reportedDepthCopyWarning = true;
         }
         if (clear) clear_efb_copy_region(bp, sx, sy, width, height);
@@ -663,7 +663,7 @@ static void copy_efb_to_texture(uint32_t value) {
     }
     if (halfCopy) {
         if (!g_reportedHalfCopyWarning) {
-            std::fprintf(g_log, "[GX2] half-resolution EFB copies are not supported yet\\n");
+            std::fprintf(g_log, "[GX2] half-resolution EFB copies are not supported yet\n");
             g_reportedHalfCopyWarning = true;
         }
         if (clear) clear_efb_copy_region(bp, sx, sy, width, height);
@@ -671,7 +671,7 @@ static void copy_efb_to_texture(uint32_t value) {
     }
     if (intensityCopy) {
         if (!g_reportedIntensityCopyWarning) {
-            std::fprintf(g_log, "[GX2] intensity EFB copies are not supported yet\\n");
+            std::fprintf(g_log, "[GX2] intensity EFB copies are not supported yet\n");
             g_reportedIntensityCopyWarning = true;
         }
         if (clear) clear_efb_copy_region(bp, sx, sy, width, height);
@@ -679,14 +679,14 @@ static void copy_efb_to_texture(uint32_t value) {
     }
     if (copyFormat != 5 && copyFormat != 6) {
         if (!g_reportedCopyWarning) {
-            std::fprintf(g_log, "[GX2] non-RGBA EFB copy format %d is not supported yet\\n", copyFormat);
+            std::fprintf(g_log, "[GX2] non-RGBA EFB copy format %d is not supported yet\n", copyFormat);
             g_reportedCopyWarning = true;
         }
         if (clear) clear_efb_copy_region(bp, sx, sy, width, height);
         return;
     }
     if (!snapshot_colour_buffer(entry.snapshot)) {
-        std::fprintf(g_log, "[GX2] failed to snapshot EFB copy at %08X\\n", address);
+        std::fprintf(g_log, "[GX2] failed to snapshot EFB copy at %08X\n", address);
         if (clear) clear_efb_copy_region(bp, sx, sy, width, height);
         return;
     }
