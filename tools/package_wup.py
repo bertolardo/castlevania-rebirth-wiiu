@@ -176,6 +176,8 @@ def main() -> int:
         parser.error("--product-code must contain 1-32 characters")
     if not args.company_code or len(args.company_code) > 8:
         parser.error("--company-code must contain 1-8 characters")
+    if args.output.suffix.lower() != ".wup":
+        parser.error("--output must use the .wup extension")
     if not args.common_key or not re.fullmatch(r"[0-9A-Fa-f]{32}", args.common_key):
         parser.error("Provide the 32-character WIIU_COMMON_KEY environment variable or --common-key")
     if not args.rpx.is_file():
@@ -214,6 +216,13 @@ def main() -> int:
         payload_files = sorted(p for p in packed.rglob("*") if p.is_file())
         if not payload_files:
             raise SystemExit("NUSPacker returned successfully but produced no package files.")
+        payload_names = {p.name.lower() for p in payload_files}
+        missing_metadata = {"title.tmd", "title.tik", "title.cert"} - payload_names
+        if missing_metadata:
+            raise SystemExit(
+                "NUSPacker output is missing required WUP metadata: " +
+                ", ".join(sorted(missing_metadata))
+            )
         if not any(p.suffix.lower() == ".app" for p in payload_files):
             raise SystemExit("NUSPacker output contains no .app content files; refusing to create an invalid WUP archive.")
 
@@ -226,10 +235,25 @@ def main() -> int:
             "The original WiiWare WAD/game data is supplied by the end user and is not included\n"
             "in this repository. Do not install to a stock/unpatched system menu.\n"
         )
-        with zipfile.ZipFile(args.output, "w", compression=zipfile.ZIP_STORED) as archive:
-            archive.writestr("INSTALL.txt", readme)
-            for path in payload_files:
-                archive.write(path, path.relative_to(packed).as_posix())
+        # Write beside the destination, validate the ZIP, then atomically replace
+        # the previous package so an interrupted run cannot leave a partial .wup.
+        fd, temporary_name = tempfile.mkstemp(
+            prefix=args.output.name + ".", suffix=".tmp", dir=args.output.parent
+        )
+        os.close(fd)
+        temporary_output = Path(temporary_name)
+        try:
+            with zipfile.ZipFile(temporary_output, "w", compression=zipfile.ZIP_STORED) as archive:
+                archive.writestr("INSTALL.txt", readme)
+                for path in payload_files:
+                    archive.write(path, path.relative_to(packed).as_posix())
+            with zipfile.ZipFile(temporary_output, "r") as archive:
+                corrupt_member = archive.testzip()
+                if corrupt_member is not None:
+                    raise SystemExit(f"Generated WUP ZIP failed CRC validation at {corrupt_member}")
+            os.replace(temporary_output, args.output)
+        finally:
+            temporary_output.unlink(missing_ok=True)
     print(f"Created {args.output} ({args.output.stat().st_size} bytes)")
     print("Extract the archive into sd:/install/CastlevaniaReBirth/ before using WUP Installer GX2.")
     return 0
