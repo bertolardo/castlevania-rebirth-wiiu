@@ -49,6 +49,42 @@ static void test_renderer_neutral_transform() {
 
 static bool near(float a, float b) { return std::fabs(a - b) < 0.0001f; }
 
+struct GuestMemoryFixture {
+    uint32_t expected_address;
+    const uint8_t* bytes;
+};
+
+static const uint8_t* test_guest_resolver(uint32_t address, void* user) {
+    const GuestMemoryFixture* fixture = static_cast<const GuestMemoryFixture*>(user);
+    return address == fixture->expected_address ? fixture->bytes : nullptr;
+}
+
+static void test_renderer_neutral_vertex_stream() {
+    DrawSetup setup{};
+    setup.pt = 1;
+    setup.pcnt = 3;
+    setup.pfmt = 0;
+    setup.pscale = 1.0f;
+    const uint8_t direct_stream[] = {1, 2, 3};
+    const uint8_t* direct_cursor = direct_stream;
+    RawVtx direct_vertex{};
+    gx_decode_vertex(setup, direct_cursor, direct_vertex, nullptr, nullptr);
+    assert(direct_cursor == direct_stream + 3);
+    assert(near(direct_vertex.pos[0], 1) && near(direct_vertex.pos[1], 2) && near(direct_vertex.pos[2], 3));
+
+    setup.pt = 2;
+    setup.abase[0] = 0;
+    setup.astride[0] = 3;
+    const uint8_t indexed_stream[] = {0};
+    const uint8_t indexed_data[] = {4, 5, 6};
+    const uint8_t* indexed_cursor = indexed_stream;
+    RawVtx indexed_vertex{};
+    GuestMemoryFixture fixture{0x80000000u, indexed_data};
+    gx_decode_vertex(setup, indexed_cursor, indexed_vertex, test_guest_resolver, &fixture);
+    assert(indexed_cursor == indexed_stream + 1);
+    assert(near(indexed_vertex.pos[0], 4) && near(indexed_vertex.pos[1], 5) && near(indexed_vertex.pos[2], 6));
+}
+
 static void test_renderer_neutral_setup() {
     DrawSetup setup{};
     uint32_t cp_registers[256] = {};
@@ -91,6 +127,7 @@ static void test_renderer_neutral_lighting() {
 }
 
 int main() {
+    test_renderer_neutral_vertex_stream();
     test_renderer_neutral_setup();
     test_renderer_neutral_lighting();
     test_renderer_neutral_transform();
