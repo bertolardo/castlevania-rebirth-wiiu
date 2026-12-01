@@ -65,9 +65,22 @@ bool wiiu_audio_init() {
     offsets.data = g_voiceSamples;
     AXSetVoiceOffsets(g_voice, &offsets);
     AXSetVoiceSrcType(g_voice, AX_VOICE_SRC_TYPE_LINEAR);
-    AXSetVoiceSrcRatio(g_voice, 1.0f);
+    const uint32_t axRate = AXGetInputSamplesPerSec();
+    if (!axRate) {
+        AXFreeVoice(g_voice);
+        g_voice = nullptr;
+        if (g_ownsAx) AXQuit();
+        g_ownsAx = false;
+        return false;
+    }
+    // ax_dsp.cpp emits exactly 96 frames every 3 ms (32 kHz). Match the
+    // Cafe AX input rate instead of assuming that 1.0 means 32 kHz.
+    const float sourceRatio = 32000.0f / static_cast<float>(axRate);
+    AXSetVoiceSrcRatio(g_voice, sourceRatio);
 
-    // One mono source is sent at equal gain to the left and right TV channels.
+    // Replicate the mono stream to all six TV channels and all four DRC
+    // channels. The API consumes one AXVoiceDeviceMixData per output channel,
+    // with bus[0] being the main mix bus.
     AXVoiceDeviceMixData mix[6]{};
     for (auto& channel : mix) {
         channel.bus[0].volume = 0x7FFF;
@@ -100,9 +113,9 @@ void wiiu_audio_push(const int16_t* input, int frames) {
 
     // If the game stalls long enough for playback to catch the write cursor,
     // re-establish a safe lead instead of replaying stale samples.
-    if (queued > kVoiceSamples / 2 || queued + static_cast<uint32_t>(frames) >= kVoiceSamples - 256) {
+    if (queued > kVoiceSamples / 2 ||
+        queued + static_cast<uint32_t>(frames) >= kVoiceSamples - 256) {
         g_write = (read + kInitialLeadSamples) % kVoiceSamples;
-
     }
 
     const uint32_t count = std::min<uint32_t>(static_cast<uint32_t>(frames), kVoiceSamples - 256);
