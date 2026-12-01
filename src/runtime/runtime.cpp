@@ -1,6 +1,7 @@
 #include <mutex>
 // Host runtime for the recompiled main.dol
 #include "ppc.h"
+#include "guest_memory.h"
 #include "table.h"
 #include "funcs.h"
 #include "hle.h"
@@ -29,28 +30,15 @@ FILE* g_log = stderr;
 #define LOG g_log
 static std::chrono::steady_clock::time_point T0;
 
-// ---------------------------------------------------------------- memory
-static void map_rw(uint32_t addr, uint32_t size) {
-#ifdef _WIN32
-    if (!VirtualAlloc(MEM + addr, size, MEM_COMMIT, PAGE_READWRITE)) { fprintf(stderr, "commit failed %08X\n", addr); exit(1); }
-#else
-    if (mprotect(MEM + addr, size, PROT_READ | PROT_WRITE)) { perror("mprotect"); exit(1); }
-#endif
-}
+// ---------------------------------------------------------------- guest memory
 static void reserve_guest() {
+    if (!guest_memory_init()) {
+        fprintf(stderr, "cannot allocate %u bytes for the guest Wii memory map\n", GUEST_MEMORY_SIZE);
 #ifdef _WIN32
-    void* p = VirtualAlloc(MEM, 0x100000000ull, MEM_RESERVE, PAGE_NOACCESS);
-    if (p != MEM) {
-        MessageBoxA(nullptr, "Could not reserve the emulated Wii memory (4 GB of address space at a fixed location).", GAME_NAME, MB_ICONERROR);
+        MessageBoxA(nullptr, "Could not allocate the emulated Wii memory.", GAME_NAME, MB_ICONERROR);
+#endif
         exit(1);
     }
-#else
-    void* p = mmap(MEM, 0x100000000ull, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
-    if (p != MEM) { fprintf(stderr, "cannot reserve 4 GiB at %llx\n", GUEST_BASE); exit(1); }
-#endif
-    map_rw(0x80000000u, 0x01800000u);   // MEM1 24 MiB
-    map_rw(0x90000000u, 0x04000000u);   // MEM2 64 MiB
-    map_rw(0xE0000000u, 0x00010000u);   // locked L1 cache
 }
 
 static std::vector<uint8_t> readfile(const char* p) {
@@ -66,13 +54,31 @@ static uint32_t load_dol(const char* path) {
     auto d = readfile(path);
     for (int i = 0; i < 18; i++) {
         uint32_t off = be32(&d[i * 4]), addr = be32(&d[0x48 + i * 4]), sz = be32(&d[0x90 + i * 4]);
-        if (sz) memcpy(MEM + addr, &d[off], sz);
+        if (sz) {
+            if (!guest_memory_range_valid(addr, sz)) {
+                fprintf(stderr, "DOL section outside guest RAM: %08X + %08X\n", addr, sz);
+                exit(1);
+            }
+            memcpy(MEM + xl(addr), &d[off], sz);
+        }
     }
     uint32_t bss = be32(&d[0xD8]), bsz = be32(&d[0xDC]);
-    memset(MEM + bss, 0, bsz);   // sections inside bss were already copied; __init_data handles them
+    if (bsz) {
+        if (!guest_memory_range_valid(bss, bsz)) {
+            fprintf(stderr, "DOL BSS outside guest RAM: %08X + %08X\n", bss, bsz);
+            exit(1);
+        }
+        memset(MEM + xl(bss), 0, bsz); // sections inside bss were already copied; __init_data handles them
+    }
     for (int i = 0; i < 18; i++) {  // re-copy data sections that live inside bss
         uint32_t off = be32(&d[i * 4]), addr = be32(&d[0x48 + i * 4]), sz = be32(&d[0x90 + i * 4]);
-        if (sz) memcpy(MEM + addr, &d[off], sz);
+        if (sz) {
+            if (!guest_memory_range_valid(addr, sz)) {
+                fprintf(stderr, "DOL section outside guest RAM: %08X + %08X\n", addr, sz);
+                exit(1);
+            }
+            memcpy(MEM + xl(addr), &d[off], sz);
+        }
     }
     return be32(&d[0xE0]);
 }
@@ -347,8 +353,8 @@ static void prof_start() {
 }
 static void on_segv(int sig, siginfo_t* si, void*) {
     uintptr_t fa = (uintptr_t)si->si_addr;
-    if (fa >= (uintptr_t)MEM && fa < (uintptr_t)MEM + 0x100000000ull)
-        fprintf(LOG, "\n*** guest fault at %08X\n", (uint32_t)(fa - (uintptr_t)MEM));
+    if (MEM && fa >= (uintptr_t)MEM && fa < (uintptr_t)MEM + GUEST_MEMORY_SIZE)
+        fprintf(LOG, "\n*** guest memory fault at backing offset %08X\n", (uint32_t)(fa - (uintptr_t)MEM));
     else
         fprintf(LOG, "\n*** host fault at %p\n", si->si_addr);
     dump_ring();
