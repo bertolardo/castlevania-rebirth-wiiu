@@ -45,6 +45,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -834,6 +835,7 @@ bool gl_platform_init(int, int) {
         return false;
     }
     g_rendererReady = true;
+    std::atexit(wiiu_renderer_shutdown);
     return true;
 }
 
