@@ -161,8 +161,6 @@ def main() -> int:
                         default=Path(os.environ.get("NUSPACKER_JAR", "NUSPacker.jar")))
     parser.add_argument("--common-key", default=os.environ.get("WIIU_COMMON_KEY"),
                         help="Wii U common key; prefer WIIU_COMMON_KEY environment variable")
-    parser.add_argument("--glslcompiler-rpl", type=Path, required=True,
-                        help="User-provided CafeGLSL glslcompiler.rpl required by the GX2 renderer")
     args = parser.parse_args()
 
     title_id = args.title_id.upper()
@@ -203,9 +201,6 @@ def main() -> int:
         write_tga(stage / "meta" / "iconTex.tga", 128, 128, "icon")
         write_tga(stage / "meta" / "bootTvTex.tga", 1280, 720, "splash")
         write_tga(stage / "meta" / "bootDrcTex.tga", 854, 480, "splash")
-        if not args.glslcompiler_rpl.is_file():
-            parser.error(f"glslcompiler.rpl not found: {args.glslcompiler_rpl}")
-        shutil.copy2(args.glslcompiler_rpl, stage / "code" / "glslcompiler.rpl")
 
         packed = tmpdir / "packed"
         command = [
