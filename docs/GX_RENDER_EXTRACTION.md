@@ -84,3 +84,8 @@ This is an incremental refactor only. No GX2 backend, Wii U RPX, VPAD integratio
 - Moved direct and indexed attribute decoding into `gx_vertex_stream.cpp`.
 - Indexed reads now go through a small address resolver callback. The desktop renderer supplies its current guest-memory mapping, while a Wii U runtime can provide a different address translation without importing OpenGL or the desktop memory layout into the decoder.
 - Added tests for direct position attributes and indexed position attributes, including guest-address resolution and stream cursor advancement.
+
+
+## Guest-memory mapping extraction
+
+The runtime no longer assumes that a 4 GiB guest address space can be reserved at a hard-coded host virtual address. MEM1 (24 MiB), MEM2 (64 MiB), and the emulated 64 KiB locked L1 cache are held in a compact backing allocation. The translation helper maps cached addresses, uncached C/D mirrors, and the physical aliases used by DMA/cache paths into that allocation. The DOL loader validates each section and BSS range before copying. The guest_memory_test target checks the region boundaries and alias identity independently of the graphics backend.
