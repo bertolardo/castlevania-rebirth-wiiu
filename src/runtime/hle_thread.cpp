@@ -10,6 +10,7 @@
 // unwinds SelectThread exactly like the real "OSSaveContext returned 1" path.
 #include "hle.h"
 #include "game.h"
+#include "host_atomic.h"
 #include <mutex>
 #include <condition_variable>
 #include <thread>
@@ -162,7 +163,7 @@ void post_irq(std::function<void(Ctx*)> fn) {
     g_irq_cv.notify_all();
 }
 
-std::atomic<uint64_t> g_idle_ns{0};   // time the emulated CPU spent idle (for the load readout)
+HostAtomicU64 g_idle_ns{0};   // time the emulated CPU spent idle (for the load readout)
 void idle_wait() {
     auto t0 = std::chrono::steady_clock::now();
     {
