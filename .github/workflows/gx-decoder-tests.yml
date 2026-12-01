@@ -1,0 +1,30 @@
+name: GX vertex decoder tests
+
+on:
+  push:
+    branches: [wiiu-port]
+    paths:
+      - "src/runtime/gx_vertex_decode.*"
+      - "src/runtime/gx_vertex_types.h"
+      - "src/CMakeLists.txt"
+      - "tests/gx_vertex_decode_test.cpp"
+      - ".github/workflows/gx-decoder-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gx-vertex-decoder:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure focused test target
+        working-directory: src
+        run: cmake -S . -B build-gx-decoder -DBUILD_GX_DECODER_TESTS=ON
+      - name: Build focused test target
+        working-directory: src
+        run: cmake --build build-gx-decoder --target gx_vertex_decode_test --parallel 2
+      - name: Run focused tests
+        working-directory: src
+        run: ctest --test-dir build-gx-decoder --output-on-failure
