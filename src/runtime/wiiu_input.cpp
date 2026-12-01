@@ -4,6 +4,8 @@
 #include "hostinput.h"
 #include "config.h"
 #include <vpad/input.h>
+#include <whb/proc.h>
+#include <cstdlib>
 
 namespace {
 bool g_vpad_ready = false;
@@ -33,6 +35,8 @@ void wiiu_input_init() {
 }
 
 void wiiu_input_poll() {
+    if (g_vpad_ready && !WHBProcIsRunning())
+        std::exit(0);
     if (!g_vpad_ready)
         wiiu_input_init();
 
