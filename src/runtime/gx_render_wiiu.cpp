@@ -20,9 +20,8 @@
 #include "gx_vertex_pipeline.h"
 #include "config.h"
 
-#include "cafeglsl_api.h"
+#include <cafeglsl/CafeGLSLCompiler.h>
 #include <coreinit/debug.h>
-#include <coreinit/dynload.h>
 #include <gx2/clear.h>
 #include <gx2/draw.h>
 #include <gx2/enum.h>
@@ -138,49 +137,6 @@ int g_vertexVat = -1;
 
 std::vector<uint8_t> g_vertexScratch;
 std::vector<Vtx> g_vertices;
-
-using InitGLSLCompilerFn = void (*)();
-using DestroyGLSLCompilerFn = void (*)();
-using CompileShaderPairFn = GX2ShaderMode (*)(const char*, const char*, GLSLCompileMode,
-    GX2VertexShader**, GX2PixelShader**, char*, int, GLSL_COMPILER_FLAG);
-using FreeShadersFn = void (*)(GX2VertexShader*, GX2PixelShader*);
-
-OSDynLoad_Module g_glslModule = nullptr;
-InitGLSLCompilerFn g_initGLSLCompiler = nullptr;
-DestroyGLSLCompilerFn g_destroyGLSLCompiler = nullptr;
-CompileShaderPairFn g_compileShaderPair = nullptr;
-FreeShadersFn g_freeShaders = nullptr;
-
-static bool load_glsl_compiler() {
-    if (g_glslModule)
-        return true;
-
-    OSDynLoad_Error error = OSDynLoad_Acquire("glslcompiler", &g_glslModule);
-    if (error != OS_DYNLOAD_OK)
-        error = OSDynLoad_Acquire("fs:/vol/code/glslcompiler.rpl", &g_glslModule);
-    if (error != OS_DYNLOAD_OK) {
-        std::fprintf(g_log, "[GX2] CafeGLSL glslcompiler.rpl is missing; bundle it in the code volume\n");
-        return false;
-    }
-
-#define FIND_GLSL_EXPORT(symbol, target) \
-    do { \
-        if (OSDynLoad_FindExport(g_glslModule, OS_DYNLOAD_EXPORT_FUNC, symbol, \
-                reinterpret_cast<void**>(&(target))) != OS_DYNLOAD_OK) { \
-            std::fprintf(g_log, "[GX2] missing CafeGLSL export %s\n", symbol); \
-            return false; \
-        } \
-    } while (0)
-
-    FIND_GLSL_EXPORT("InitGLSLCompiler", g_initGLSLCompiler);
-    FIND_GLSL_EXPORT("DestroyGLSLCompiler", g_destroyGLSLCompiler);
-    FIND_GLSL_EXPORT("CompileShaderPair", g_compileShaderPair);
-    FIND_GLSL_EXPORT("FreeShaders", g_freeShaders);
-#undef FIND_GLSL_EXPORT
-
-    g_initGLSLCompiler();
-    return true;
-}
 
 static const uint8_t* gx_resolve_guest_memory(uint32_t address, void*) {
     return guest_memory_ptr(address, 1);
@@ -440,14 +396,14 @@ static Program* get_program() {
 
     char log[4096]{};
     Program program;
-    program.mode = g_compileShaderPair(kVertexShader, pixelSource.c_str(),
+    program.mode = CompileShaderPair(kVertexShader, pixelSource.c_str(),
                                      GLSL_COMPILE_REGISTER,
                                      &program.vertex, &program.pixel,
                                      log, sizeof(log), GLSL_COMPILER_FLAG_NONE);
     if (program.mode == GLSL_SHADER_MODE_ERROR ||
         !program.vertex || !program.pixel) {
         std::fprintf(g_log, "[GX2] TEV shader compile failed: %s\n", log);
-        g_freeShaders(program.vertex, program.pixel);
+        FreeShaders(program.vertex, program.pixel);
         return nullptr;
     }
     GX2Invalidate(GX2_INVALIDATE_MODE_CPU_SHADER,
@@ -464,7 +420,7 @@ static Program* get_program() {
             !WHBGfxInitShaderAttribute(&g_shaderGroup, "a_c1", 0,
                                        offsetof(Vtx, c1), GX2_ATTRIB_FORMAT_FLOAT_32_32_32_32)) {
             std::fprintf(g_log, "[GX2] failed to define vertex attributes\n");
-            g_freeShaders(program.vertex, program.pixel);
+            FreeShaders(program.vertex, program.pixel);
             return nullptr;
         }
         for (uint32_t i = 0; i < 8; ++i) {
@@ -474,13 +430,13 @@ static Program* get_program() {
                     offsetof(Vtx, tc) + sizeof(float) * 3 * i,
                     GX2_ATTRIB_FORMAT_FLOAT_32_32_32)) {
                 std::fprintf(g_log, "[GX2] failed to define texture coordinate attribute %u\n", i);
-                g_freeShaders(program.vertex, program.pixel);
+                FreeShaders(program.vertex, program.pixel);
                 return nullptr;
             }
         }
         if (!WHBGfxInitFetchShader(&g_shaderGroup)) {
             std::fprintf(g_log, "[GX2] failed to create fetch shader\n");
-            g_freeShaders(program.vertex, program.pixel);
+            FreeShaders(program.vertex, program.pixel);
             return nullptr;
         }
         g_fetchReady = true;
@@ -848,16 +804,11 @@ bool gl_platform_init(int, int) {
         std::fprintf(g_log, "[GX2] WHBGfxInit failed\n");
         return false;
     }
-    if (!load_glsl_compiler()) {
-        WHBGfxShutdown();
-        return false;
-    }
+    InitGLSLCompiler();
     const std::vector<uint32_t> whitePixel{0xFFFFFFFFu};
     if (!upload_rgba(g_whiteTexture, 1, 1, whitePixel)) {
         std::fprintf(g_log, "[GX2] failed to allocate fallback texture\n");
-        if (g_destroyGLSLCompiler) g_destroyGLSLCompiler();
-        if (g_glslModule) OSDynLoad_Release(g_glslModule);
-        g_glslModule = nullptr;
+        DestroyGLSLCompiler();
         WHBGfxShutdown();
         return false;
     }
@@ -880,7 +831,7 @@ void wiiu_renderer_shutdown() {
     }
     GX2DrawDone();
     for (auto& item : g_programs)
-        if (g_freeShaders) g_freeShaders(item.second.vertex, item.second.pixel);
+        FreeShaders(item.second.vertex, item.second.pixel);
     g_programs.clear();
     for (auto& item : g_textureCache)
         if (item.second.texture.allocated)
@@ -903,9 +854,7 @@ void wiiu_renderer_shutdown() {
         GX2RDestroyBufferEx(&g_vertexBuffer,
             GX2R_RESOURCE_BIND_VERTEX_BUFFER | GX2R_RESOURCE_USAGE_CPU_WRITE |
             GX2R_RESOURCE_USAGE_GPU_READ);
-    if (g_destroyGLSLCompiler) g_destroyGLSLCompiler();
-    if (g_glslModule) OSDynLoad_Release(g_glslModule);
-    g_glslModule = nullptr;
+    DestroyGLSLCompiler();
     g_rendererReady = false;
     WHBGfxShutdown();
 }
