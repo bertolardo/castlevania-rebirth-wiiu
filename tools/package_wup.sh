@@ -28,6 +28,7 @@ fail() { echo "package_wup: $*" >&2; exit 1; }
 [[ $# -ge 1 && $# -le 2 ]] || { usage >&2; exit 2; }
 input=$(cd "$1" && pwd)
 output=${2:-"$(pwd)/dist/CastlevaniaReBirth-WiiU.wup"}
+output=$(realpath -m "$output")
 jar=${NUSPACKER_JAR:-}
 title_key=${WIIU_ENCRYPTION_KEY:-}
 common_key=${WIIU_COMMON_KEY:-}
@@ -66,6 +67,10 @@ pkg="$tmp/package"
 [[ -f "$pkg/title.cert" ]] || fail "WUP is missing title.cert"
 find "$pkg" -maxdepth 1 -type f -name '*.app' -print -quit | grep -q . \
   || fail "WUP contains no encrypted .app content"
+
+# Refuse destructive destinations inside the input tree.
+case "$output/" in "$input/"*) fail "output must be outside the prepared input directory" ;; esac
+[[ "$output" != "/" ]] || fail "refusing to replace filesystem root"
 
 # Replace only after NUSPacker completed and basic structure checks passed.
 rm -rf "$output"
