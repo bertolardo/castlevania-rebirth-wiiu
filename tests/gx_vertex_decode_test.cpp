@@ -10,6 +10,41 @@ static_assert(std::is_standard_layout<Vtx>::value, "Vtx must remain a standard-l
 static_assert(sizeof(Vtx) == 36 * sizeof(float), "Vtx upload layout changed unexpectedly");
 static_assert(std::is_standard_layout<DrawSetup>::value, "DrawSetup must remain renderer-neutral data");
 
+static uint32_t float_bits(float value) {
+    uint32_t bits;
+    std::memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+static void test_renderer_neutral_transform() {
+    DrawSetup setup{};
+    setup.ortho = true;
+    setup.P[0] = 1.0f;
+    setup.P[2] = 1.0f;
+    setup.P[4] = 1.0f;
+    setup.vx1 = setup.vy1 = setup.vz1 = 1.0f;
+    uint32_t xf[0x1000] = {};
+    for (int row = 0; row < 3; ++row)
+        xf[row * 4 + row] = float_bits(1.0f);
+
+    RawVtx input{};
+    input.pos[0] = 2.0f;
+    input.pos[1] = 3.0f;
+    input.pos[2] = 4.0f;
+    input.tex[0][0] = 0.25f;
+    input.tex[0][1] = 0.75f;
+
+    Vtx output{};
+    gx_transform_vertex(input, setup, xf, output);
+    assert(near(output.pos[0], 2.0f));
+    assert(near(output.pos[1], 3.0f));
+    assert(near(output.pos[2], 4.0f));
+    assert(near(output.pos[3], 1.0f));
+    assert(near(output.tc[0][0], 0.25f));
+    assert(near(output.tc[0][1], 0.75f));
+    assert(near(output.tc[0][2], 1.0f));
+}
+
 static bool near(float a, float b) { return std::fabs(a - b) < 0.0001f; }
 
 static void test_renderer_neutral_lighting() {
@@ -39,6 +74,7 @@ static void test_renderer_neutral_lighting() {
 
 int main() {
     test_renderer_neutral_lighting();
+    test_renderer_neutral_transform();
     {
         const uint8_t bytes[] = {7, 0xFE, 0x02, 0x00, 0xFF, 0xFF, 0x3F, 0x80, 0x00, 0x00};
         const uint8_t* p = bytes;
