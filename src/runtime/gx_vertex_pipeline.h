@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "gx_vertex_types.h"
 
 // Renderer-neutral description of the GX vertex pipeline.
 // These structures contain decoded CP/XF state only; no graphics API types.
