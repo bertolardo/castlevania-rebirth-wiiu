@@ -34,7 +34,7 @@ static std::string trim(std::string s) {
 void config_load(const char* exe_path) {
 #if defined(__WIIU__)
     (void)exe_path;
-    g_ini_path = "fs:/vol/save/castlevania.ini";
+    g_ini_path = "fs:/vol/save/8000000B/castlevania.ini";
     FILE* f = fopen(g_ini_path.c_str(), "r");
     const bool write_defaults = !f;
     if (f) {
