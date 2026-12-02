@@ -15,8 +15,10 @@ enum { FS_EINVAL = -101, FS_EACCESS = -102, FS_EEXIST = -105, FS_ENOENT = -106 }
 void nand_init(const char* root) {
 #if defined(__WIIU__)
     (void)root;
-    // The content volume is read-only; the save volume is the writable NAND surrogate.
-    g_nand = fs::path("fs:/vol/save/nand");
+    // CafeOS exposes the writable user save area below the active user's ID.
+    // The save-volume root itself is not writable by the title.
+    // Keep the emulated NAND inside that user-owned directory.
+    g_nand = fs::path("fs:/vol/save/8000000B/nand");
 #else
     // Desktop saves live next to the prepared game data folder.
     fs::path r = fs::absolute(fs::path(root));
